@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d131b">
+  <title>FADEC Lab — stanowisko silnika</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="frame bar">
+      <div class="brand"><div class="mark" aria-hidden="true"></div><div>FADEC <strong>LAB</strong></div></div>
+      <span class="top-note">LABORATORIUM NAPĘDU <span> / </span> MODEL SZKOLENIOWY</span>
+      <div class="system"><i></i> SYMULACJA LOKALNA</div>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <div><h1>Silnik w przekroju<span>.</span></h1>
+      <p>Uruchom silnik i zobacz, jak FADEC steruje jego pracą.</p></div>
+      <span class="engine-type">TURBOFAN <b> / </b> DWUWAŁOWY</span>
+    </div>
+    <div class="layout">
+      <section class="panel visual" aria-label="Model silnika 3D">
+        <div class="viewer">
+          <div id="scene"></div>
+          <div class="viewer-top">
+            <span class="visual-title"><i></i> WIDOK 3D</span>
+            <div class="view-actions">
+              <button id="cut" type="button" aria-pressed="true">Przekrój</button>
+              <button id="flow" type="button" aria-pressed="true">Przepływ</button>
+              <button id="camera" class="icon" type="button" aria-label="Przywróć kamerę" title="Przywróć kamerę">⌖</button>
+            </div>
+          </div>
+          <div id="annotations" aria-hidden="true"></div>
+          <p id="fallback" hidden>Widok 3D wymaga przeglądarki z obsługą WebGL. Panel sterowania i telemetria nadal działają.</p>
+          <div class="viewer-foot">
+            <span>Przeciągnij, aby obrócić <b>·</b> Przewiń, aby zbliżyć</span>
+            <span class="flow-key"><i></i> Powietrze <i></i> Spaliny</span>
+          </div>
+        </div>
+        <div id="parts" class="parts" aria-label="Podzespoły"></div>
+        <div class="part-detail"><b id="part-title"></b><span id="part-text"></span></div>
+      </section>
+      <section class="panel control" aria-labelledby="control-title">
+        <div class="panel-head"><h2 id="control-title">Sterowanie</h2><span id="state" class="state">WYŁĄCZONY</span></div>
+        <div class="run-actions">
+          <button type="button" id="start" class="start"><span aria-hidden="true">&#x25B6;&#xFE0E;</span> Uruchom</button>
+          <button type="button" id="stop" class="stop" disabled><span aria-hidden="true">&#x25A0;&#xFE0E;</span> Wyłącz</button>
+        </div>
+        <div class="throttle">
+          <label for="throttle">Manetka ciągu <output id="throttle-value" for="throttle">0%</output></label>
+          <input id="throttle" type="range" min="0" max="100" value="0">
+          <div class="range-scale"><span>JAŁOWY</span><span>50%</span><span>MAX</span></div>
+        </div>
+        <div class="fadec">
+          <div class="fadec-head"><span class="chip" aria-hidden="true">⌁</span> Decyzja FADEC</div>
+          <div aria-live="polite">
+            <b id="decision-title">Gotowy do rozruchu</b>
+            <p id="decision">Po uruchomieniu obserwuj N2. Sterownik poda paliwo po rozpędzeniu sprężarki wysokiego ciśnienia.</p>
+          </div>
+        </div>
+        <div class="playback">
+          <button id="pause" type="button" aria-pressed="false">&#x23F8;&#xFE0E; <span>Pauza</span></button>
+          <button id="reset" type="button">↺ <span>Reset</span></button>
+        </div>
+      </section>
+    </div>
+    <section class="telemetry" aria-label="Telemetria silnika">
+      <div class="section-title"><h2>Telemetria</h2><span><i></i> <span id="live-text">NA ŻYWO</span></span></div>
+      <div id="gauges" class="gauges"></div>
+    </section>
+  </main>
+  <script type="module" src="lab.js"></script>
+</body>
+</html>
