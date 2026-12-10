@@ -1,4 +1,5 @@
 import { createEngine } from './engine.js';
+import { OFF, START, RUN, STOP, DT } from './learn/model.js';
 
 const byId = id => document.getElementById(id);
 const parts = [
@@ -67,6 +68,7 @@ let sim = fresh();
 let paused = false;
 let lastFrame = 0;
 let lastSample = 0;
+let training;
 
 const status = {
   off: ['WYŁĄCZONY', '', 'Gotowy do rozruchu', 'Po uruchomieniu obserwuj N2. Sterownik poda paliwo po rozpędzeniu sprężarki wysokiego ciśnienia.'],
@@ -123,7 +125,33 @@ function step(dt) {
   }
 }
 
+function renderTrainingStatus() {
+  const { sample, running, actions } = training;
+  const modeName = ['WYŁĄCZONY', 'ROZRUCH', 'PRACA', 'WYGASZANIE'][sample.mode];
+  byId('state').textContent = running ? modeName : 'PAUZA';
+  byId('state').dataset.tone = sample.mode === RUN ? 'run' : sample.mode === START ? 'warm' : '';
+  byId('start').disabled = !actions?.start || sample.mode !== OFF;
+  byId('stop').disabled = !actions?.stop || sample.mode === OFF || sample.mode === STOP;
+  byId('throttle').disabled = !actions?.throttle || sample.mode !== RUN;
+  showThrottle(Math.round((training.throttle ?? sample.throttle) * 100));
+  setPauseLabel(!running);
+  byId('live-text').textContent = running ? (actions ? 'KOD C' : 'ODTWARZANIE') : 'WSTRZYMANO';
+  updateDecision(actions ? 'Twój sterownik · próba ręczna' : 'Twój sterownik · przebieg próby',
+    'Manetka, czujniki i zastosowana dawka pochodzą z próby podłączonego sterownika C. Wejścia i wyjścia bieżącego cyklu są w sekcji Programuj FADEC.');
+}
+
+function updateDecision(title, explanation) {
+  if (byId('decision-title').textContent !== title) {
+    byId('decision-title').textContent = title;
+    byId('decision').textContent = explanation;
+  }
+}
+
 function updateStatus() {
+  if (training) {
+    renderTrainingStatus();
+    return;
+  }
   let key = sim.phase;
   if (key === 'run') {
     if (.22 + sim.throttle - sim.fuel > .035) key = 'ramp';
@@ -133,10 +161,7 @@ function updateStatus() {
   const state = byId('state');
   state.textContent = paused ? 'PAUZA' : label;
   state.dataset.tone = paused ? '' : tone;
-  if (byId('decision-title').textContent !== title) {
-    byId('decision-title').textContent = title;
-    byId('decision').textContent = explanation;
-  }
+  updateDecision(title, explanation);
   byId('start').disabled = paused || sim.phase !== 'off';
   byId('stop').disabled = paused || ['off', 'stop'].includes(sim.phase);
   byId('throttle').disabled = paused;
@@ -145,7 +170,7 @@ function updateStatus() {
 function drawGraphs(sample) {
   for (const gauge of gauges) {
     const { ctx, canvas, history, range, color } = gauge;
-    const value = sim[gauge.key];
+    const value = (training?.sample ?? sim)[gauge.key];
     gauge.number.textContent = gauge.key === 'fuel' ? value.toFixed(2).replace('.', ',') : Math.round(value);
     if (sample) {
       history.push(value);
@@ -191,11 +216,13 @@ function drawGraphs(sample) {
 }
 
 byId('start').addEventListener('click', () => {
+  if (training) return training.actions?.start?.();
   setThrottle(0);
   setPhase('crank');
   updateStatus();
 });
 byId('stop').addEventListener('click', () => {
+  if (training) return training.actions?.stop?.();
   sim.fuel = 0;
   setPhase('stop');
   engine?.invalidate();
@@ -203,26 +230,36 @@ byId('stop').addEventListener('click', () => {
 });
 function setThrottle(percent) {
   sim.throttle = percent / 100;
+  showThrottle(percent);
+}
+function showThrottle(percent) {
   const throttle = byId('throttle');
   throttle.value = String(percent);
   throttle.style.setProperty('--throttle', percent + '%');
   byId('throttle-value').textContent = percent + '%';
 }
 byId('throttle').addEventListener('input', event => {
+  if (training) return training.actions?.throttle?.(Number(event.target.value) / 100);
   setThrottle(Number(event.target.value));
   updateStatus();
 });
 
+function setPauseLabel(value) {
+  const button = byId('pause');
+  if (button.getAttribute('aria-pressed') === String(value)) return;
+  button.setAttribute('aria-pressed', String(value));
+  button.innerHTML = value ? '&#x25B6;&#xFE0E; <span>Wznów</span>' : '&#x23F8;&#xFE0E; <span>Pauza</span>';
+}
+
 function setPaused(value) {
   paused = value;
-  const button = byId('pause');
-  button.setAttribute('aria-pressed', String(paused));
-  button.innerHTML = paused ? '&#x25B6;&#xFE0E; <span>Wznów</span>' : '&#x23F8;&#xFE0E; <span>Pauza</span>';
+  setPauseLabel(value);
   byId('live-text').textContent = paused ? 'WSTRZYMANO' : 'NA ŻYWO';
   updateStatus();
 }
-byId('pause').addEventListener('click', () => setPaused(!paused));
+byId('pause').addEventListener('click', () => training ? training.toggle() : setPaused(!paused));
 byId('reset').addEventListener('click', () => {
+  if (training) return training.exit();
   sim = fresh();
   gauges.forEach(gauge => { gauge.history = []; });
   lastSample = 0;
@@ -235,18 +272,51 @@ byId('reset').addEventListener('click', () => {
 function frame(now) {
   const dt = lastFrame ? Math.min((now - lastFrame) / 1000, .45) : 0;
   lastFrame = now;
-  const elapsed = paused ? 0 : dt;
-  if (elapsed) {
+  const elapsed = (training ? !training.running : paused) ? 0 : dt;
+  if (elapsed && !training) {
     const slices = Math.ceil(elapsed / .05);
     for (let i = 0; i < slices; i++) step(elapsed / slices);
   }
   if (now - lastSample >= 105) {
     lastSample = now;
     updateStatus();
-    drawGraphs(!paused);
+    drawGraphs(training ? training.running : !paused);
   }
-  engine?.draw(Math.min(.1, elapsed), sim);
+  engine?.draw(Math.min(.1, elapsed), training?.sample ?? sim);
   requestAnimationFrame(frame);
+}
+
+export function connectTraining(options) {
+  training = options;
+  gauges.forEach(gauge => { gauge.history = []; });
+  byId('training-source').hidden = false;
+  byId('training-label').textContent = options.label + ' · ';
+  byId('training-fault-label').hidden = !options.actions || !options.faults.length;
+  const select = byId('training-fault');
+  select.replaceChildren(new Option('Brak', ''));
+  for (const [value, label] of options.faults) select.add(new Option(label, value));
+  select.onchange = () => options.actions?.fault(select.value);
+  updateStatus();
+  drawGraphs(false);
+}
+export function updateTraining(sample, settings) {
+  const changedTime = sample.time !== training.sample.time;
+  Object.assign(training, { sample }, settings);
+  if (!training.running && changedTime) engine?.draw(DT, sample);
+  engine?.invalidate();
+  updateStatus();
+  if (!training.running) drawGraphs(false);
+}
+export function disconnectTraining() {
+  if (!training) return;
+  training = undefined;
+  byId('training-source').hidden = true;
+  byId('training-fault-label').hidden = true;
+  gauges.forEach(gauge => { gauge.history = []; });
+  showThrottle(Math.round(sim.throttle * 100));
+  setPaused(paused);
+  drawGraphs(false);
+  engine?.invalidate();
 }
 
 updateStatus();

@@ -309,7 +309,7 @@ export function createEngine(container, labels, parts) {
   };
 
   function draw(dt, simulation) {
-    const { n1, n2, fuel } = simulation;
+    const { n1, n2, fuel, flame = fuel > 0 } = simulation;
     if (!needsDraw && (!dt || n1 + n2 === 0)) return;
     needsDraw = false;
     lowAngle += dt * n1 * .115;
@@ -317,13 +317,13 @@ export function createEngine(container, labels, parts) {
     progress += dt * (.21 + n2 * .016);
     low.rotation.x = lowAngle;
     high.rotation.x = highAngle;
-    heatMaterials.forEach(mat => { mat.emissiveIntensity = fuel > 0 ? .8 + fuel * .75 : 0; });
+    heatMaterials.forEach(mat => { mat.emissiveIntensity = flame ? .8 + fuel * .75 : 0; });
     exposed.visible = cutaway;
     closed.visible = !cutaway;
 
     for (let k = 0; k < flares.length; k++) {
       const stream = flares[k];
-      stream.visible = showFlow && (k === 0 ? n2 > 2 : fuel > 0);
+      stream.visible = showFlow && (k === 0 ? n2 > 2 : flame);
       if (!stream.visible) continue;
       for (let i = 0; i < stream.count; i++) {
         const t = (progress * (k ? 1.25 : 1) + i * .734923) % 1;

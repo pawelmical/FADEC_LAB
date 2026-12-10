@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d131b">
+  <title>Jak programuje się FADEC — FADEC Lab</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="workshop.css">
+  <style>
+    .analysis { max-width: 930px; margin: 35px auto 55px; line-height: 1.65; }
+    .analysis p, .analysis li, .analysis td { color: #b6c4d2; }
+    .analysis p { margin: 10px 0; }
+    .analysis h2 { font-size: 24px; margin: 26px 0 6px; }
+    .analysis li { margin: 5px 0; }
+    .analysis ol, .analysis ul { padding-left: 24px; }
+    .analysis a { color: var(--cyan); }
+    .analysis table { border-collapse: collapse; width: 100%; }
+    .analysis th, .analysis td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .analysis .table { overflow-x: auto; }
+    .analysis .lead { font-size: 17px; }
+    .analysis code { font-family: var(--mono); color: #a7ebef; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="frame bar">
+      <div class="brand"><div class="mark" aria-hidden="true"></div><div>FADEC <strong>LAB</strong></div></div>
+      <nav class="lab-nav" aria-label="Nawigacja po laboratorium"><a href="../#model">Silnik 3D</a><a href="../#programuj">Programuj FADEC</a></nav>
+    </div>
+  </header>
+  <main class="frame analysis">
+    <h1>Jak programuje się FADEC</h1>
+    <p class="lead">FADEC (Full Authority Digital Engine Control) zarządza pracą silnika w zakresie swojej władzy sterowania. Pilot lub system samolotu zadaje żądanie, a sterownik używa pomiarów, harmonogramów i ograniczeń do wysterowania układów wykonawczych. Lekcje odtwarzają ten podział na przykładzie szkoleniowego turbofana.</p>
+
+    <h2>Od wymagania do sygnału wykonawczego</h2>
+    <ol>
+      <li><strong>Wymagania i plan weryfikacji.</strong> Najpierw ustala się, jakie żądania, tryby, granice i uszkodzenia system ma obsługiwać. Określa się też, na jakich danych opiera decyzję i jak stan poprawny zostanie potwierdzony. § 33.28 określa wymagania m.in. dla walidacji funkcji, przejść trybów, usterek i oprogramowania. Warunki odpowiedzi na żądanie ciągu lub mocy są również przedmiotem § 33.73. <a href="https://www.law.cornell.edu/cfr/text/14/33.28">14 CFR § 33.28</a> · <a href="https://www.law.cornell.edu/cfr/text/14/33.73">14 CFR § 33.73</a></li>
+      <li><strong>Wejścia i tryb.</strong> Warstwa wejść przelicza i ocenia dane czujników oraz sygnały samolotu. Logika trybu rozróżnia m.in. rozruch, pracę i odcięcie. Ocena wiarygodności może korzystać z zakresu, tempa zmian, znaczników jakości, czasu od ostatniej aktualizacji i porównania niezależnych źródeł. Przejście między kanałami lub trybami także wymaga weryfikacji. <a href="https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_33.28-3.pdf">FAA AC 33.28-3, rozdziały 5, 6 i 10</a></li>
+      <li><strong>Żądanie, regulator i ograniczniki.</strong> Zamiast bezpośrednio przypisać położenie manetki do zaworu, sterownik wyznacza cel na podstawie żądania i warunków pracy. Konkretny silnik może regulować m.in. N1, EPR (stosunek ciśnień silnika) lub inną właściwą wielkość. Sterownik łączy mapy z korektą sprzężenia zwrotnego i ograniczeniami. Mogą one dotyczyć obrotów, temperatury, odpowiedzi przejściowej i marginesu pompażu sprężarki. Szczegóły zależą od silnika i architektury. W ćwiczeniu interpolację map zastępują zależności liniowe, a ogranicznik działa na uproszczonej reprezentacji paliwa. <a href="https://www.faa.gov/regulations_policies/handbooks_manuals/aviation/amt_powerplant_handbook.pdf">FAA AMT Handbook—Powerplant, rozdziały 2 i 10</a></li>
+      <li><strong>Element wykonawczy i odpowiedź.</strong> Zadana dawka i rzeczywisty przepływ są osobnymi wielkościami. Napęd zaworu, jego ograniczenia oraz reakcja silnika należą do dynamiki obiektu. W laboratorium warstwa wykonawcza tylko obcina zakres dawki i nadzoruje tryb, a wirniki i temperatura reagują z bezwładnością. Na wykresie porównujesz żądanie, dawkę po ograniczeniu i odpowiedź modelu. W tabeli cyklu możesz porównać polecenie C z zastosowaną dawką.</li>
+    </ol>
+
+    <h2>Przypadki, które często mylą na początku</h2>
+    <div class="table"><table>
+      <thead><tr><th>Zjawisko</th><th>Co pokazuje próba</th><th>Granica modelu szkoleniowego</th></tr></thead>
+      <tbody>
+        <tr><th>Skok manetki</th><td>Szybka zmiana żądania, ograniczone tempo dawkowania i opóźniona reakcja N1.</td><td>Ograniczenia z lekcji są stałe. Rzeczywiste harmonogramy przyspieszania i zwalniania mogą zależeć od warunków, prędkości i konfiguracji silnika.</td></tr>
+        <tr><th>Korekta obrotów</th><td>Mapa daje dawkę wyprzedzającą, a korekta P zmniejsza błąd N1 po skoku obciążenia. Błąd ustalony może pozostać.</td><td>Test nie zastępuje oceny stabilności w całej obwiedni. Model pomija opóźnienia pomiaru, kwantyzację i dynamiczne ograniczenie zaworu. Człon całkujący wymaga osobnego projektu, w tym zachowania przy nasyceniu.</td></tr>
+        <tr><th>Gorący i zawieszony rozruch</th><td>Wznoszące się EGT potwierdza w modelu spalanie. Gorący rozruch przekracza próg EGT, a zawieszony po zapłonie nie osiąga prędkości wymaganej do przejścia na bieg jałowy.</td><td>Model utożsamia wejście do RUN z własnym kryterium osiągnięcia prędkości. Paliwo i zapłon są tu żądane w tym samym cyklu. Brak zapłonu, ponowienie próby, przedmuch i rzeczywiste czasy dopuszczalne są odrębnymi wymaganiami zależnymi od instalacji. <a href="https://www.faa.gov/regulations_policies/handbooks_manuals/aviation/amt_powerplant_handbook.pdf">FAA Powerplant, s. 10-57</a></td></tr>
+        <tr><th>Sygnał nieważny i sygnał zamrożony</th><td>Przy oznaczonej utracie A, ważny B może przejąć rolę pomiaru. Jeśli oba kanały są ważne, lecz sobie przeczą, sama różnica nie pozwala ustalić uszkodzonego kanału.</td><td>Uczymy tu jednego sposobu reakcji: ograniczenia pracy do końca próby. To nie jest uniwersalna polityka awaryjna. Dwa pomiary N2 w ćwiczeniu nie odpowiadają dwóm kompletnym komputerom ani ich niezależnym torom.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Co weryfikuje FADEC Lab</h2>
+    <p>W czasie symulacji cykl ma <strong>20 ms</strong>. Najpierw pobieramy ramkę wejściową, potem wykonujemy <code>fadec_step</code>, sprawdzamy polecenie i aktualizujemy stan obiektu. Wartości w inspektorze są oznaczone jako przed cyklem albo po zastosowaniu wyjścia. Czas na wykresie odpowiada chwili pobrania wejścia danego cyklu. To częstotliwość ćwiczenia. W produkcji zadania mogą mieć różne częstotliwości, znaczniki czasu, priorytety i budżety wykonania.</p>
+    <p>Testy C i Ady używają tego samego modelu, siedmiu scenariuszy i tych samych warunków zaliczenia. Każdy automatyczny przebieg uruchamia świeżą instancję sterownika od tej samej sytuacji początkowej co wzorzec. Przycisk błędu prowadzi do cyklu, w którym kryterium zostało naruszone, gdy zapis przebiegu jest dostępny. Wzorzec ilustruje jedno rozwiązanie. Alternatywny algorytm może zaliczyć wymagania.</p>
+    <p>Progi 20% N2, 650°C EGT i 9 s oraz współczynniki regulatorów dobrano dla modelu. Symulator pomija m.in. mapy sprężarek, rzeczywiste czujniki i siłowniki, obwiednię wysokości i prędkości, zasilanie i częściowe usterki urządzeń. Parametry i procedury dotyczące rzeczywistego silnika pochodzą z właściwej, zatwierdzonej dokumentacji.</p>
+
+    <h2>Co jeszcze wchodzi w rzeczywisty projekt</h2>
+    <p>Wymagania systemowe i programowe trzeba śledzić aż do implementacji i dowodów weryfikacji. Próby na docelowym sprzęcie lub stanowiskach sprzęt–symulator mogą ujawniać błędy czasowe, wpływ resetów, usterki czujników czy zachowanie przełączeń. Ocenia się także adekwatność testów, pokrycie wymagane dla poziomu oprogramowania, konfigurację i zmiany. Odpowiedni proces dobiera się do krytyczności funkcji. FAA AC 20-115D uznaje DO-178C jako jeden z akceptowalnych sposobów wykazania zgodności w zakresie oprogramowania pokładowego. C i Ada pozwalają wyrazić tę samą logikę. Weryfikacji podlega konkretna implementacja i jej integracja. <a href="https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_33.28-3.pdf">FAA AC 33.28-3, rozdział 9</a> · <a href="https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_20-115D.pdf">FAA AC 20-115D</a></p>
+
+    <h2>Jak uruchamiany jest kod</h2>
+    <p>Clang 22 jest pobierany przy pierwszej kompilacji z przypiętego wydania pakietu przez jsDelivr. Tekst programu pozostaje w przeglądarce. Kompilacja i sterownik działają w osobnych wątkach. Wynik C to freestanding WebAssembly bez importowanych funkcji hosta, z ograniczoną pamięcią i limitem czasu operacji. To pozwala przerwać zapętlony program w laboratorium. Limity przeglądarki nie służą do wyznaczania WCET, czyli najgorszego czasu wykonania na sprzęcie docelowym.</p>
+    <p><a href="../#programuj">Wróć do pierwszej lekcji</a> · <a href="ada/FADEC_Ada.zip" download>Pobierz wersję Ada z testami</a></p>
+  </main>
+</body>
+</html>

@@ -6,16 +6,17 @@
   <meta name="theme-color" content="#0d131b">
   <title>FADEC Lab — stanowisko silnika</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="learn/workshop.css">
 </head>
 <body>
   <header class="top">
     <div class="frame bar">
       <div class="brand"><div class="mark" aria-hidden="true"></div><div>FADEC <strong>LAB</strong></div></div>
       <span class="top-note">LABORATORIUM NAPĘDU <span> / </span> MODEL SZKOLENIOWY</span>
-      <div class="system"><i></i> SYMULACJA LOKALNA</div>
+      <nav class="lab-nav" aria-label="Nawigacja po laboratorium"><a href="#model">Silnik 3D</a><a href="#programuj">Programuj FADEC</a></nav>
     </div>
   </header>
-  <main class="frame">
+  <main class="frame" id="model">
     <div class="intro">
       <div><h1>Silnik w przekroju<span>.</span></h1>
       <p>Uruchom silnik i zobacz, jak FADEC steruje jego pracą.</p></div>
@@ -45,6 +46,10 @@
       </section>
       <section class="panel control" aria-labelledby="control-title">
         <div class="panel-head"><h2 id="control-title">Sterowanie</h2><span id="state" class="state">WYŁĄCZONY</span></div>
+        <div id="training-source" class="training-source" hidden><span id="training-label"></span><a href="#programuj">Wróć do kodu ↓</a></div>
+        <label id="training-fault-label" class="training-fault" hidden>Usterka w próbie ręcznej
+          <select id="training-fault"><option value="">Brak</option></select>
+        </label>
         <div class="run-actions">
           <button type="button" id="start" class="start"><span aria-hidden="true">&#x25B6;&#xFE0E;</span> Uruchom</button>
           <button type="button" id="stop" class="stop" disabled><span aria-hidden="true">&#x25A0;&#xFE0E;</span> Wyłącz</button>
@@ -71,7 +76,78 @@
       <div class="section-title"><h2>Telemetria</h2><span><i></i> <span id="live-text">NA ŻYWO</span></span></div>
       <div id="gauges" class="gauges"></div>
     </section>
+      <section id="programuj" class="workshop" aria-labelledby="workshop-title">
+      <div class="workshop-intro">
+        <div><h2 id="workshop-title">Programuj FADEC<span>.</span></h2>
+          <p>Edytuj sterownik w C, uruchom próby i porównaj jego reakcję ze wzorcem.</p></div>
+        <a class="notes-link" href="learn/analiza.html">Jak działa prawdziwy FADEC ↗</a>
+      </div>
+      <nav id="lesson-nav" class="lesson-nav" aria-label="Lekcje sterowania"></nav>
+      <div class="workshop-grid">
+        <section class="panel lesson-panel" aria-label="Instrukcja lekcji">
+          <div class="workshop-kicker" id="lesson-difficulty"></div>
+          <h3 id="lesson-name"></h3>
+          <p id="lesson-summary"></p>
+          <ol id="lesson-steps"></ol>
+          <details class="lesson-hint"><summary>Podpowiedź</summary><p id="lesson-hint"></p></details>
+          <div class="lesson-ada">
+            <h4>Ada z GNAT</h4>
+            <p>Osobna wersja tych samych lekcji i testów do uruchomienia lokalnie.</p>
+            <a href="learn/ada/FADEC_Ada.zip" download>Pobierz ćwiczenia w Adzie ↓</a>
+          </div>
+        </section>
+        <section class="panel editor-panel" aria-labelledby="editor-heading">
+          <div class="editor-header">
+            <div><h3 id="editor-heading">Sterownik C</h3><span>C17 → WebAssembly</span></div>
+            <div class="editor-files">
+              <button type="button" class="learn-button" id="import-c">Wczytaj .c</button>
+              <input type="file" id="source-file" accept=".c,text/plain" hidden>
+              <button type="button" class="learn-button" id="download-c">Pobierz .c</button>
+            </div>
+          </div>
+          <textarea id="source" aria-label="Kod sterownika C" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="editor-footer">
+            <button type="button" id="compile-c" class="learn-button primary">Kompiluj i uruchom testy</button>
+            <button type="button" id="cancel-c" class="learn-button" hidden>Przerwij</button>
+            <div class="editor-files">
+              <button type="button" id="solution-c" class="learn-button">Wstaw rozwiązanie</button>
+              <button type="button" id="reset-c" class="learn-button">Wczytaj starter</button>
+            </div>
+          </div>
+          <div id="compiler-state" class="compiler-state" role="status">Kod jest kompilowany w przeglądarce. Przy pierwszym uruchomieniu pobierany jest Clang (ok. 29 MB).</div>
+          <pre id="compiler-diagnostics" hidden></pre>
+          <details class="contract"><summary>Kontrakt C · wejścia, wyjścia i jednostki</summary><pre id="c-contract"></pre></details>
+        </section>
+      </div>
+      <section id="trial" class="panel trial-panel" aria-labelledby="trial-heading">
+        <div class="trial-header">
+          <div><h3 id="trial-heading">Próby sterownika</h3><p id="trial-description">Po kompilacji porównasz wynik z przebiegiem wzorcowym i zobaczysz, w którym cyklu test wykrył rozbieżność.</p></div>
+          <div class="replay-controls">
+            <label for="scenario-choice">Scenariusz</label><select id="scenario-choice"></select>
+            <label for="trace-signal">Wykres</label><select id="trace-signal">
+              <option value="fuel">Paliwo</option><option value="n1">N1</option><option value="n2">N2</option><option value="egt">EGT</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-shell"><canvas id="trial-chart" aria-hidden="true"></canvas><p id="empty-chart">Uruchom test, aby zobaczyć przebieg.</p></div>
+        <div class="trace-key"><span>Twój sterownik</span><span>Wzorzec</span><span id="trace-demand">Żądanie manetki / dawki</span></div>
+        <div class="replay-controls transport">
+          <button type="button" id="play-trace" class="learn-button" disabled>Odtwórz na modelu</button>
+          <button type="button" id="step-trace" class="learn-button" disabled>Jeden cykl</button>
+          <label for="cursor-trace">Czas próby</label>
+          <input type="range" id="cursor-trace" min="0" max="0" value="0" disabled>
+          <output id="trace-time" for="cursor-trace">—</output>
+          <button type="button" id="manual-c" class="learn-button" disabled>Próba ręczna na modelu</button>
+          <a class="model-link" href="#model" id="view-model" hidden>Przejdź do modelu ↑</a>
+          <button type="button" id="exit-trace" class="learn-button" hidden>Zakończ próbę na modelu</button>
+        </div>
+        <div class="trial-grid">
+          <div><h4>Wyniki testów</h4><ul id="test-results"></ul></div>
+          <div><h4>Wejścia i wyjścia cyklu</h4><dl id="sample-values"></dl></div>
+        </div>
+      </section>
+    </section>
   </main>
-  <script type="module" src="lab.js"></script>
+  <script type="module" src="learn/workshop.js"></script>
 </body>
 </html>
