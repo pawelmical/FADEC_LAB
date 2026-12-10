@@ -1,12 +1,13 @@
 .lab-nav { margin-left: auto; display: flex; align-items: center; gap: 16px; }
-.lab-nav a, .notes-link, .lesson-ada a, .model-link, .training-source a { color: var(--cyan); text-decoration: none; font-size: 13px; font-weight: 650; }
+.lab-nav a, .notes-link, .ada-download a, .model-link, .training-source a { color: var(--cyan); text-decoration: none; font-size: 13px; font-weight: 650; }
+.lab-nav a { display: inline-flex; min-height: 44px; align-items: center; }
 .lab-nav a:first-child { color: var(--muted); }
+.lab-nav .nav-workshop { min-height: 38px; padding: 6px 11px; border: 1px solid #3a6874; background: #142a34; border-radius: 6px; }
 a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 a:hover { text-decoration: underline; }
-.workshop { margin: 37px 0 42px; scroll-margin-top: 16px; }
+.workshop { margin: 37px 0 42px; scroll-margin-top: 81px; }
 .workshop-intro { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .workshop-intro h2 { font-size: clamp(29px, 4vw, 46px); letter-spacing: -.055em; }
-.workshop-intro h2 span { color: var(--cyan); }
 .workshop p { line-height: 1.55; }
 .workshop-intro p { margin-top: 5px; color: var(--muted); font-size: 14px; }
 .lesson-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 13px; }
@@ -20,6 +21,7 @@ a:hover { text-decoration: underline; }
 .learn-button.primary { background: var(--cyan); border-color: var(--cyan); color: #0a242d; }
 .workshop-grid { display: grid; grid-template-columns: minmax(230px, .7fr) minmax(0, 1.6fr); gap: 13px; }
 .lesson-panel, .trial-panel { padding: 18px; }
+.lesson-panel { align-self: start; }
 .workshop-kicker, .editor-header span { font: 11px var(--mono); color: var(--cyan); }
 .workshop h3 { margin: 4px 0 6px; font-size: 20px; letter-spacing: -.03em; }
 .workshop h4 { margin: 0 0 7px; font-size: 14px; }
@@ -29,38 +31,51 @@ a:hover { text-decoration: underline; }
 .lesson-panel li::marker { color: var(--cyan); }
 .workshop summary { color: #c9e6ef; font-size: 13px; cursor: pointer; font-weight: 650; }
 .lesson-hint p { padding-top: 8px; }
-.lesson-ada { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 14px; }
-.lesson-ada a { display: inline-block; margin-top: 7px; }
+#lesson-guide { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
+.ada-download { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--muted); font-size: 12px; margin-top: 10px; }
+.ada-download a { padding-block: 8px; }
 .editor-panel { display: flex; flex-direction: column; }
 .editor-header, .editor-footer { padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; }
 .editor-header h3 { margin: 0; }
 .editor-files, .replay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #source { display: block; width: 100%; min-height: 275px; resize: vertical; padding: 14px; tab-size: 4; border: 0; border-block: 1px solid var(--border); background: #0c151e; color: #d3ecf2; font: 13px/1.55 var(--mono); }
 #source:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
-.compiler-state { padding: 2px 14px 9px; color: var(--muted); font: 11px/1.5 var(--mono); }
+#code-editor { min-width: 0; border-block: 1px solid var(--border); }
+#code-editor .cm-scroller:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.file-ext { font: inherit; color: inherit; }
+.compiler-console { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 7px; padding: 10px 14px; background: #101923; }
+.compiler-state { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.compiler-state[data-tone="partial"] { color: #ffcd9c; }
+#editor-shortcut { color: var(--muted); font: 10px/1.5 var(--mono); white-space: nowrap; }
+#editor-shortcut kbd { border: 1px solid var(--border); border-radius: 3px; padding: 1px 3px; }
+#go-to-error { grid-column: 1 / -1; justify-self: start; border-color: #80565a; color: #ffcbaf; }
+.learn-button.secondary:not(:disabled) { border-color: #5da9b2; color: var(--cyan); background: #183541; }
 .compiler-state[data-tone="error"] { color: #ffb79b; }
 .compiler-state[data-tone="done"] { color: #8fe6c9; }
 .workshop pre { max-height: 230px; overflow: auto; margin: 0; padding: 10px 12px; background: #0c151e; color: #d3ecf2; font: 12px/1.45 var(--mono); }
-#compiler-diagnostics { margin: 0 14px 10px; color: #ffccac; white-space: pre-wrap; overflow-wrap: anywhere; }
+#compiler-diagnostics { grid-column: 1 / -1; margin: 0; color: #ffccac; white-space: pre-wrap; overflow-wrap: anywhere; }
 .contract { padding: 10px 14px; border-top: 1px solid var(--border); }
 .contract pre { margin-top: 8px; }
 .trial-panel { margin-top: 13px; }
 .trial-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .replay-controls label, .trace-key { color: var(--muted); font-size: 11px; }
-.chart-shell { position: relative; height: clamp(150px, 22vw, 265px); border: 1px solid var(--border); background: #0d1822; border-radius: 7px; }
+.trial-header .replay-controls label { display: inline-flex; align-items: center; gap: 6px; }
+.chart-shell { position: relative; height: 88px; border: 1px solid var(--border); background: #0d1822; border-radius: 7px; }
+.chart-shell.has-data { height: clamp(172px, 22vw, 265px); }
 #trial-chart { width: 100%; height: 100%; display: block; }
 #empty-chart { position: absolute; inset: 44% 0 auto; color: var(--muted); text-align: center; font-size: 13px; }
 .trace-key { display: flex; flex-wrap: wrap; gap: 14px; margin: 9px 0; }
 .trace-key span:not([hidden])::before { content: ''; display: inline-block; width: 11px; height: 2px; background: var(--cyan); vertical-align: middle; margin-right: 5px; }
 .trace-key span:nth-child(2)::before { background: #abb6fc; }
 .trace-key span:nth-child(3)::before { background: #ffb274; }
-.transport { border-bottom: 1px solid var(--border); padding-bottom: 11px; }
+.transport { padding-top: 8px; border-bottom: 1px solid var(--border); padding-bottom: 11px; }
 .transport input[type="range"] { flex: 1 1 130px; max-width: 290px; margin: 3px 4px; }
 .transport output { font: 11px var(--mono); min-width: 54px; }
 .trial-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; margin-top: 15px; }
 #test-results { padding: 0; margin: 0; list-style: none; font-size: 12px; }
 #test-results li { margin: 5px 0; color: var(--muted); }
-#test-results button { text-align: left; line-height: 1.4; width: 100%; }
+#test-results .check-result { text-align: left; line-height: 1.4; width: 100%; }
+#test-results div.check-result { background: #111f2a; border-color: #334655; }
 #test-results strong { display: inline-block; min-width: 19px; color: #8fe6c9; }
 #test-results [data-failed="true"] strong { color: #ffb79b; }
 #test-results small { display: block; margin: 3px 0 0 19px; color: var(--muted); }
@@ -72,9 +87,23 @@ a:hover { text-decoration: underline; }
 .training-fault:not([hidden]) { display: grid; gap: 4px; color: var(--muted); font-size: 11px; margin-top: 10px; }
 @media (max-width: 760px) {
   .lab-nav { gap: 9px; }
-  .lab-nav a { font-size: 11px; }
+  .lab-nav a { font-size: 11px; min-height: 44px; }
+  .lab-nav .nav-workshop { min-height: 44px; padding-inline: 8px; }
+  .workshop { scroll-margin-top: 64px; }
+  .workshop-intro { margin-bottom: 12px; }
+  .workshop-intro p { font-size: 13px; }
+  .workshop-kicker { display: none; }
+  .notes-link { padding-block: 5px; }
+  .editor-files .learn-button, .transport .learn-button { min-height: 44px; }
+  #editor-shortcut { display: none; }
+  .compiler-console { grid-template-columns: minmax(0, 1fr); }
   .workshop-intro, .trial-header { flex-direction: column; align-items: start; gap: 7px; }
   .workshop-grid, .trial-grid { grid-template-columns: minmax(0, 1fr); }
   .lesson-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lesson-panel, .trial-panel { padding: 13px; }
+}
+
+@media (max-width: 365px) {
+  .editor-header .file-ext { display: none; }
+  .editor-header, .editor-footer { padding-inline: 10px; }
 }

@@ -10,7 +10,7 @@ Interaktywny symulator dwuwirnikowego silnika turbowentylatorowego. Uruchom siln
 2. Kliknij **Kompiluj i uruchom testy**. Kod startowy celowo nie spełnia części wymagań. Kliknij niezaliczony test wzrostu dawki, żeby zobaczyć cykl, w którym paliwo skoczyło za szybko.
 3. Zmień funkcję `fadec_step` lub kliknij **Wstaw rozwiązanie**. Uruchom testy ponownie, porównaj wykres ze wzorcem i odtwórz próbę na modelu 3D.
 
-Pozostałe lekcje obejmują regulację N1, rozruch i reakcję na utratę lub zamrożenie odczytu N2. Kod C kompiluje się w przeglądarce do WebAssembly. Pierwsza kompilacja pobiera ok. 29 MB narzędzi Clang.
+Pozostałe lekcje obejmują regulację N1, rozruch i reakcję na utratę lub zamrożenie odczytu N2. Edytor podświetla składnię C, numeruje linie i wskazuje miejsce błędu kompilacji. Clang kompiluje kod do WebAssembly w przeglądarce. Przy pierwszym użyciu pobiera ok. 29 MB z tej samej domeny co aplikacja.
 
 ## Uruchomienie lokalne
 
@@ -22,7 +22,7 @@ cd FADEC_LAB
 python3 -m http.server 8000
 ```
 
-Otwórz [http://localhost:8000/](http://localhost:8000/). Do uruchomienia warsztatu C lokalnie nadal potrzebne jest połączenie z internetem przy pierwszym pobraniu kompilatora.
+Otwórz [http://localhost:8000/](http://localhost:8000/). Pliki kompilatora są w repozytorium i serwer udostępnia je razem z aplikacją. Kod pobrany z edytora zawiera kontrakt C17. Możesz go wczytać ponownie lub sprawdzić lokalnie poleceniem `cc -std=c17 -c nazwa-pliku.c`.
 
 ### Ćwiczenia w Adzie
 
@@ -38,3 +38,5 @@ Pierwsze polecenie sprawdza kod z `learn/ada/fadec_controller.adb` w lekcji dawk
 ## Model i testy
 
 Model silnika, sterownik i kryteria zaliczenia są oddzielone. Próby C i Ady korzystają z tych samych siedmiu scenariuszy i cyklu 20 ms czasu symulacji. Progi i współczynniki w ćwiczeniach są parametrami szkoleniowymi. Opis założeń modelu i odniesienia do materiałów FAA są w [analizie technicznej](https://pawelmical.github.io/FADEC_LAB/learn/analiza.html).
+
+Testy regresji modelu uruchomisz poleceniem `node --test tests/model.test.mjs`. Pakiet edytora jest w repozytorium. Do aktualizacji jego źródeł użyj `npm ci --prefix tools/editor`, a potem `npm run build --prefix tools/editor`.

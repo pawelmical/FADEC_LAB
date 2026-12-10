@@ -7,11 +7,17 @@ import { WorkerClient } from './worker-client.js';
 
 const byId = id => document.getElementById(id);
 const source = byId('source');
+const editorMount = byId('code-editor');
+const exportedHeader = '/* FADEC Lab — kontrakt C17 i kod sterownika zgodne z edytorem. */\n' + HEADER + '\n';
+const initialCompilerStatus = 'Kompilator uruchamia się w przeglądarce. Pierwsze użycie pobiera ok. 29 MB z tej strony.';
+let editor;
+let problems = [];
+let lastDiagnostics = '';
 const scenarioChoice = byId('scenario-choice');
 const chart = byId('trial-chart');
 const ctx = chart.getContext('2d');
 const entries = {};
-const compiler = new WorkerClient(new URL('./compiler-worker.js', import.meta.url), undefined, 75000, value => {
+const compiler = new WorkerClient(new URL('./compiler-worker.js', import.meta.url), undefined, 180000, value => {
   if (busy) state('Pobieranie narzędzi Clang… ' + Math.round(100 * value) + '%');
 });
 const runner = new WorkerClient(new URL('./controller-worker.js', import.meta.url), { type: 'module' }, 3500);
@@ -42,9 +48,25 @@ function state(message, tone = '') {
 }
 
 function diagnostics(message = '') {
+  lastDiagnostics = message;
   const block = byId('compiler-diagnostics');
   block.hidden = !message;
   block.textContent = message;
+  problems = [...message.matchAll(/(?:^|\n)sterownik\.c:(\d+):(\d+): (fatal error|error|warning): (.+)/g)]
+    .slice(0, 40).map(([, line, column, kind, description]) => ({
+      line: Number(line), column: Number(column), severity: kind === 'warning' ? 'warning' : 'error', message: description,
+    })).filter(problem => problem.line > 0 && problem.column > 0);
+  editor?.showDiagnostics(problems);
+  const target = problems.find(problem => problem.severity === 'error') ?? problems[0];
+  const jump = byId('go-to-error');
+  jump.hidden = !target || !editor;
+  jump.textContent = target ? 'Przejdź do linii ' + target.line : '';
+  jump.onclick = target ? () => editor?.jumpTo(target) : null;
+}
+
+function setSource(value, resetHistory = false) {
+  source.value = value;
+  editor?.setText(source.value, resetHistory);
 }
 
 function clearSession() {
@@ -82,7 +104,7 @@ function choose(item) {
   compiled = undefined;
   compiledText = undefined;
   cursor = 0;
-  source.value = readDraft(item);
+  setSource(readDraft(item), true);
   for (const [key, button] of Object.entries(entries)) button.setAttribute('aria-pressed', String(key === item.key));
   byId('lesson-name').textContent = item.name;
   byId('lesson-summary').textContent = item.summary;
@@ -94,11 +116,11 @@ function choose(item) {
     li.textContent = text;
     return li;
   }));
-  list.nextElementSibling.open = false;
+  byId('lesson-guide').querySelector('.lesson-hint').open = false;
   scenarioChoice.replaceChildren(...lessonScenarios[item.key].map(name => new Option(scenario[name].name, name)));
   byId('trace-signal').value = item.key === 'feedback' ? 'n1' : item.key === 'start' ? 'egt' : 'fuel';
   diagnostics();
-  state('Kod jest kompilowany w przeglądarce. Przy pierwszym uruchomieniu pobierany jest Clang (ok. 29 MB).');
+  state(initialCompilerStatus);
   renderTrial();
 }
 
@@ -111,24 +133,33 @@ function setBusy(value) {
   for (const button of Object.values(entries)) button.disabled = value;
   for (const id of ['compile-c', 'solution-c', 'reset-c', 'import-c']) byId(id).disabled = value;
   source.readOnly = value;
+  editor?.setReadOnly(value);
   byId('cancel-c').hidden = !value;
   transport();
 }
 
 function edit(code) {
-  source.value = code;
+  setSource(code);
   onEdit();
 }
 
 function onEdit() {
   saveDraft();
+  if (lastDiagnostics) {
+    diagnostics();
+    if (!compiled) state('Kod został zmieniony. Skompiluj go ponownie.');
+  }
   if (compiled && source.value !== compiledText) state('Edytujesz nową wersję. Przebiegi poniżej dotyczą poprzedniej kompilacji.');
   else if (compiled) state('Kod jest zgodny z ostatnią kompilacją.', 'done');
   transport();
 }
 
 function fail(error) {
-  state('Operacja nie powiodła się.', 'error');
+  if (/sterownik\.c:\d+:\d+:/.test(error.message)) {
+    state('Kompilacja zatrzymana. Sprawdź oznaczoną linię w edytorze.', 'error');
+  } else {
+    state('Operacja nie powiodła się. Szczegóły są poniżej.', 'error');
+  }
   diagnostics(error.message);
 }
 
@@ -152,13 +183,16 @@ async function compileAndTest() {
     state('Uruchamianie powtarzalnych prób…');
     diagnostics(built.diagnostics);
     await runner.call({ op: 'load', bytes: built.bytes });
-    trials = await runner.call({ op: 'tests', lesson: lesson.key });
     if (version !== generation) return;
+    const results = await runner.call({ op: 'tests', lesson: lesson.key });
+    if (version !== generation) return;
+    trials = results;
     compiled = built.bytes;
     compiledText = text;
     const checks = Object.values(trials).flatMap(trial => trial.checks);
     const passed = checks.filter(check => check.passed).length;
-    state('Skompilowano. Testy: ' + passed + ' / ' + checks.length + ' zaliczonych.', passed === checks.length ? 'done' : '');
+    state('Skompilowano. Testy: ' + passed + ' / ' + checks.length + ' zaliczonych.',
+      passed === checks.length ? 'done' : 'partial');
     if (!activeTrial()?.trace.length) cursor = 0;
     renderTrial();
   } catch (error) {
@@ -175,7 +209,10 @@ function transport() {
   byId('play-trace').textContent = session?.kind === 'replay' && session.running ? 'Wstrzymaj odtwarzanie' : 'Odtwórz na modelu';
   byId('step-trace').disabled = !available || cursor >= trace.length - 1;
   byId('cursor-trace').disabled = !available;
-  byId('manual-c').disabled = busy || !compiled || source.value !== compiledText;
+  const manual = byId('manual-c');
+  manual.disabled = busy || !compiled || source.value !== compiledText;
+  manual.title = manual.disabled ? 'Najpierw skompiluj bieżący kod.' : '';
+  manual.textContent = session?.kind === 'manual' ? 'Wróć do sterowania silnikiem' : 'Podłącz kod do silnika';
   byId('view-model').hidden = !session;
   byId('exit-trace').hidden = !session;
 }
@@ -185,6 +222,9 @@ function renderTrial() {
   cursor = 0;
   byId('cursor-trace').max = Math.max(0, (trial?.trace.length || 1) - 1);
   byId('empty-chart').hidden = !!trial;
+  chart.parentElement.classList.toggle('has-data', !!trial);
+  byId('trace-legend').hidden = !trial;
+  byId('trace-signal').disabled = !trial;
   const list = byId('test-results');
   list.replaceChildren();
   if (!trial) {
@@ -194,18 +234,21 @@ function renderTrial() {
   }
   for (const check of trial?.checks ?? []) {
     const li = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'learn-button';
-    button.dataset.failed = String(!check.passed);
-    button.disabled = !trial.trace.length || !Number.isFinite(check.time);
-    button.addEventListener('click', () => seek(Math.round(check.time / DT), false));
+    const canSeek = trial.trace.length > 0 && Number.isFinite(check.time);
+    const entry = document.createElement(canSeek ? 'button' : 'div');
+    if (canSeek) {
+      entry.type = 'button';
+      entry.addEventListener('click', () => seek(Math.round(check.time / DT), false));
+    }
+    entry.className = 'learn-button check-result';
+    entry.dataset.failed = String(!check.passed);
     const mark = document.createElement('strong');
     mark.textContent = check.passed ? '✓' : '×';
     const detail = document.createElement('small');
     detail.textContent = (Number.isFinite(check.time) && !check.passed ? number(check.time) + ' s · ' : '') + check.detail;
-    button.append(mark, check.name, detail);
-    li.append(button);
+    mark.setAttribute('aria-label', check.passed ? 'Zaliczono' : 'Nie zaliczono');
+    entry.append(mark, check.name, detail);
+    li.append(entry);
     list.append(li);
   }
   renderCursor();
@@ -252,15 +295,18 @@ function graph() {
   byId('trace-demand').textContent = demandLabel || '';
   if (!trial) return;
   const duration = scenario[scenarioChoice.value].duration;
-  const x = t => 51 + t / duration * (width - 63);
   const y = value => height - 23 - value / max * (height - 41);
+  const axisLabel = value => number(value, signal === 'fuel' ? 1 : 0) + ' ' + label;
   ctx.font = '10px monospace';
+  const left = Math.ceil(ctx.measureText(axisLabel(max)).width) + 13;
+  const x = t => left + t / duration * (width - left - 15);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#a4b9c9';
   ctx.strokeStyle = '#29404e';
+  ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
     const value = max * i / 4;
-    ctx.fillText(number(value, signal === 'fuel' ? 1 : 0) + ' ' + label, 46, y(value) + 3);
+    ctx.fillText(axisLabel(value), left - 7, y(value) + 3);
     ctx.beginPath();
     ctx.moveTo(x(0), y(value));
     ctx.lineTo(x(duration), y(value));
@@ -271,11 +317,12 @@ function graph() {
     const time = duration * i / 4;
     ctx.fillText(number(time, 1) + ' s', Math.min(width - 18, x(time)), height - 7);
   }
-  function line(samples, getValue, color, dashed = false) {
+  function line(samples, getValue, color, dashed = false, strokeWidth = 1.7) {
     if (!samples.length) return;
     ctx.beginPath();
     ctx.setLineDash(dashed ? [5, 5] : []);
     ctx.strokeStyle = color;
+    ctx.lineWidth = strokeWidth;
     samples.forEach((point, index) => {
       const px = x(point.time), py = y(getValue(point));
       if (index) ctx.lineTo(px, py);
@@ -285,11 +332,12 @@ function graph() {
     ctx.setLineDash([]);
   }
   if (hasDemand) line(trial.reference, demand, '#ffb274', true);
-  line(trial.reference, point => point[signal], '#abb6fc');
+  line(trial.reference, point => point[signal], '#abb6fc', true, 3.2);
   line(trial.trace, point => point[signal], '#75e2ed');
   if (trial.trace.length) {
     const time = trial.trace[cursor].time;
     ctx.strokeStyle = '#d5ebf19e';
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x(time), 12);
     ctx.lineTo(x(time), height - 22);
@@ -299,8 +347,12 @@ function graph() {
 
 function renderCursor() {
   const sample = activeTrial()?.trace[cursor];
-  byId('cursor-trace').value = String(cursor);
-  byId('trace-time').textContent = sample ? number(sample.time) + ' s' : '—';
+  const slider = byId('cursor-trace');
+  const label = sample ? number(sample.time) + ' s' : '—';
+  slider.value = String(cursor);
+  slider.style.setProperty('--throttle', (Number(slider.max) ? cursor / Number(slider.max) * 100 : 0) + '%');
+  slider.setAttribute('aria-valuetext', label);
+  byId('trace-time').textContent = label;
   if (!session || session.kind !== 'manual') showValues(sample);
   graph();
   transport();
@@ -344,10 +396,14 @@ async function enterManual() {
     return;
   }
   clearSession();
+  const version = ++generation;
   setBusy(true);
+  state('Podłączanie skompilowanego kodu do silnika…');
   try {
     await runner.call({ op: 'load', bytes: compiled });
+    if (version !== generation) return;
     const sample = await runner.call({ op: 'manual', lesson: lesson.key });
+    if (version !== generation) return;
     const selected = { kind: 'manual', running: true, carry: 0, sample, situation: { throttle: 0 } };
     session = selected;
     const actions = {
@@ -379,16 +435,21 @@ async function enterManual() {
     connectTraining({ sample, running: true, label: 'Sterownik C', toggle: togglePlayback,
       exit: clearSession, throttle: 0, actions, faults });
     showValues(sample);
+    state('Sterownik C podłączony. Użyj manetki w panelu silnika.', 'done');
     location.hash = 'model';
   } catch (error) {
-    fail(error);
+    if (version === generation) fail(error);
   } finally {
-    setBusy(false);
+    if (version === generation) setBusy(false);
   }
 }
 
 async function restartManual(selected) {
-  if (selected.pending || busy) return;
+  if (busy) return;
+  if (selected.pending) {
+    selected.restartRequested = true;
+    return;
+  }
   selected.pending = true;
   try {
     selected.sample = await runner.call({ op: 'manual', lesson: lesson.key });
@@ -429,6 +490,10 @@ async function manualTicks(selected, count) {
     if (session === selected) stopManualOnError(error);
   } finally {
     selected.pending = false;
+    if (session === selected && selected.restartRequested) {
+      selected.restartRequested = false;
+      restartManual(selected);
+    }
   }
 }
 
@@ -478,20 +543,27 @@ byId('source-file').onchange = async event => {
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;
-  if (!/\.c$/i.test(file.name) || file.size > 32768) {
-    fail(new Error('Wybierz plik z rozszerzeniem .c i rozmiarem do 32 KB.'));
+  if (!/\.c$/i.test(file.name) || file.size > 32768 + new TextEncoder().encode(exportedHeader).length) {
+    fail(new Error('Wybierz plik .c. Kod sterownika może mieć do 32 KB bez kontraktu FADEC Lab.'));
     return;
   }
   const item = lesson;
   try {
-    const content = await file.text();
-    if (lesson === item && !busy) edit(content);
+    const content = (await file.text()).replace(/\r\n/g, '\n');
+    const editable = content.startsWith(exportedHeader) ? content.slice(exportedHeader.length) : content;
+    if (lesson === item && !busy) {
+      if (new TextEncoder().encode(editable).length > 32768) {
+        fail(new Error('Kod sterownika przekracza 32 KB.'));
+      } else {
+        edit(editable);
+      }
+    }
   } catch (error) {
     fail(error);
   }
 };
 byId('download-c').onclick = () => {
-  const url = URL.createObjectURL(new Blob([source.value], { type: 'text/plain' }));
+  const url = URL.createObjectURL(new Blob([exportedHeader, source.value], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = 'fadec-' + lesson.key + '.c';
@@ -515,5 +587,18 @@ byId('step-trace').onclick = () => {
 byId('manual-c').onclick = enterManual;
 byId('exit-trace').onclick = clearSession;
 new ResizeObserver(graph).observe(chart);
+const narrowLayout = matchMedia('(max-width: 760px)');
+byId('lesson-guide').open = !narrowLayout.matches;
+narrowLayout.addEventListener('change', event => { byId('lesson-guide').open = !event.matches; });
 choose(lessons[0]);
+import('./code-editor.js').then(({ codeEditor }) => {
+  editor = codeEditor(editorMount, {
+    text: source.value, readOnly: busy,
+    onChange(value) { source.value = value; onEdit(); },
+    onRun() { if (!busy) compileAndTest(); },
+  });
+  source.hidden = true;
+  editorMount.hidden = false;
+  diagnostics(lastDiagnostics);
+}).catch(error => console.warn('Użyto podstawowego edytora tekstu:', error));
 requestAnimationFrame(animate);

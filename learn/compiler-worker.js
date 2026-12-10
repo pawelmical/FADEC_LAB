@@ -1,21 +1,60 @@
-/* global importScripts, clangWasmToolchain */
-// Version-pinned WebAssembly assets are downloaded only for the first compilation.
-const vendorUrl = '../vendor/clang/clang-wasm-toolchain.global.js';
-const assetUrl = 'https://cdn.jsdelivr.net/npm/@live-codes/clang-wasm@0.3.0/assets/';
+/* global importScripts, clangWasmToolchain, fflate */
+const vendor = new URL('../vendor/clang/', self.location.href);
+const compilerAssets = new URL('assets-0.3.0/', vendor);
 let initializing;
 let build = 0;
 
-async function compile(source) {
-  if (!initializing) {
-    importScripts(vendorUrl);
-    initializing = clangWasmToolchain.createToolchain({
-      baseUrl: assetUrl,
-      onProgress: progress => postMessage({ progress }),
-    }).catch(error => {
-      initializing = undefined;
-      throw new Error('Nie udało się pobrać narzędzi Clang. Sprawdź połączenie i spróbuj ponownie. ' + error.message);
-    });
+function requireGzipSupport() {
+  if (typeof DecompressionStream === 'function') return;
+  if (typeof TransformStream !== 'function') {
+    throw new Error('Ta przeglądarka nie obsługuje strumieni potrzebnych do odczytu kompilatora. Spróbuj w aktualnej wersji przeglądarki.');
   }
+  importScripts(new URL('fflate-0.8.2.umd.js', vendor).href);
+  self.DecompressionStream = class GzipDecompressionStream {
+    constructor(format) {
+      if (format !== 'gzip') throw new TypeError('Obsługiwany format kompresji to gzip.');
+      let gzip;
+      const stream = new TransformStream({
+        start(controller) {
+          gzip = new fflate.Gunzip(chunk => controller.enqueue(chunk));
+        },
+        transform(chunk) {
+          gzip.push(chunk);
+        },
+        flush() {
+          gzip.push(new Uint8Array(), true);
+        },
+      });
+      this.readable = stream.readable;
+      this.writable = stream.writable;
+    }
+  };
+}
+
+async function initialize() {
+  if (typeof WebAssembly !== 'object') {
+    throw new Error('Kompilator wymaga WebAssembly. Sprawdź ustawienia przeglądarki lub otwórz warsztat w innej przeglądarce.');
+  }
+  if (!self.isSecureContext) {
+    throw new Error('Otwórz warsztat przez HTTPS albo lokalnie pod adresem localhost.');
+  }
+  requireGzipSupport();
+  try {
+    importScripts(new URL('clang-wasm-toolchain.global.js', vendor).href);
+    return await clangWasmToolchain.createToolchain({
+      baseUrl: compilerAssets.href,
+      onProgress: progress => postMessage({ progress }),
+    });
+  } catch (error) {
+    throw new Error('Nie udało się uruchomić Clang. Odśwież stronę, sprawdź połączenie i ponów próbę.\n\n' + error.message);
+  }
+}
+
+async function compile(source) {
+  initializing ??= initialize().catch(error => {
+    initializing = undefined;
+    throw error;
+  });
   const toolchain = await initializing;
   const { runtime } = toolchain;
   const dir = 'fadec_' + ++build;
@@ -32,7 +71,12 @@ async function compile(source) {
       '--export=tick', '--export=get_fuel', '--export=get_starter', '--export=get_ignition', '-o', wasm, obj);
   }));
   const diagnostics = clangWasmToolchain.compilerDiagnostics(raw).join('\n');
-  if (error) throw new Error(diagnostics || error.message);
+  if (error) {
+    if (diagnostics.includes('undefined symbol: fadec_step')) {
+      throw new Error('Zdefiniuj funkcję Outputs fadec_step(Inputs in). Jej szablon znajdziesz po wybraniu „Przywróć kod początkowy”.\n\n' + diagnostics);
+    }
+    throw new Error(diagnostics || error.message);
+  }
   return { bytes: Uint8Array.from(runtime.memfs.getFileContents(wasm)), diagnostics };
 }
 

@@ -15,7 +15,9 @@ try {
 } catch (error) {
   console.warn('Nie udało się uruchomić widoku WebGL', error);
   byId('fallback').hidden = false;
-  for (const id of ['cut', 'flow', 'camera']) byId(id).disabled = true;
+  byId('view-label').textContent = 'WIDOK STATYCZNY';
+  byId('view-hints').hidden = true;
+  byId('cut').parentElement.hidden = true;
 }
 
 const partButtons = parts.map(({ label }, index) => {
@@ -44,6 +46,8 @@ function toggle(button, callback) {
 byId('cut').addEventListener('click', event => toggle(event.currentTarget, value => engine?.cut(value)));
 byId('flow').addEventListener('click', event => toggle(event.currentTarget, value => engine?.flow(value)));
 byId('camera').addEventListener('click', () => engine?.resetView());
+byId('zoom-in').addEventListener('click', () => engine?.adjustZoom(1.16));
+byId('zoom-out').addEventListener('click', () => engine?.adjustZoom(1 / 1.16));
 
 const channels = [
   { key: 'n1', label: 'N1 · Wał niskiego ciśnienia', unit: '%', range: [0, 105], color: '#70dfed', note: 'Wentylator i turbina niskiego ciśnienia' },
@@ -248,7 +252,11 @@ function setPauseLabel(value) {
   const button = byId('pause');
   if (button.getAttribute('aria-pressed') === String(value)) return;
   button.setAttribute('aria-pressed', String(value));
-  button.innerHTML = value ? '&#x25B6;&#xFE0E; <span>Wznów</span>' : '&#x23F8;&#xFE0E; <span>Pauza</span>';
+  button.replaceChildren();
+  const icon = document.createElement('span');
+  icon.className = 'control-icon ' + (value ? 'play-icon' : 'pause-icon');
+  icon.setAttribute('aria-hidden', 'true');
+  button.append(icon, document.createTextNode(value ? ' Wznów' : ' Pauza'));
 }
 
 function setPaused(value) {

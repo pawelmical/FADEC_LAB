@@ -254,6 +254,11 @@ export function createEngine(container, labels, parts) {
     needsDraw = true;
   }
 
+  const adjustZoom = factor => {
+    zoom = T.MathUtils.clamp(zoom * factor, .73, 2.7);
+    positionCamera();
+  };
+
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', 'Silnik 3D. Obracaj strzałkami. Zmieniaj zbliżenie klawiszami plus i minus.');
@@ -287,9 +292,9 @@ export function createEngine(container, labels, parts) {
     if (pointer?.id === event.pointerId) pointer = undefined;
   });
   canvas.addEventListener('wheel', event => {
+    if (document.activeElement !== canvas) return;
     event.preventDefault();
-    zoom = T.MathUtils.clamp(zoom * Math.exp(-event.deltaY * .0012), .73, 2.7);
-    positionCamera();
+    adjustZoom(Math.exp(-event.deltaY * .0012));
   }, { passive: false });
 
   function resize() {
@@ -357,7 +362,7 @@ export function createEngine(container, labels, parts) {
   }
 
   return {
-    draw, resetView,
+    draw, resetView, adjustZoom,
     cut(value) { cutaway = value; needsDraw = true; },
     flow(value) { showFlow = value; needsDraw = true; },
     select(i) { activePart = i; needsDraw = true; },

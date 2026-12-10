@@ -24,13 +24,14 @@ function advance(plant, controller, situation) {
     advancePlant(plant, command, situation);
     return samplePlant(plant, input, command);
   } catch (error) {
-    throw new Error('Cykl ' + input.time.toFixed(2) + ' s — ' + error.message);
+    const failure = new Error('Cykl ' + input.time.toFixed(2) + ' s — ' + error.message);
+    failure.time = input.time;
+    throw failure;
   }
 }
 
-function timeline(controller, exercise) {
+function timeline(controller, exercise, trace = []) {
   const plant = createPlant(exercise.idle);
-  const trace = [];
   for (let tick = 0; tick <= Math.round(exercise.duration / DT); tick++) {
     trace.push(advance(plant, controller, exercise.at(tick * DT)));
   }
@@ -39,8 +40,9 @@ function timeline(controller, exercise) {
 
 async function process({ op, name, lesson, bytes, situation, count }) {
   if (op === 'load') {
-    module = await WebAssembly.compile(bytes);
-    if (WebAssembly.Module.imports(module).length) throw new Error('Sterownik musi działać bez importów z hosta.');
+    const candidate = await WebAssembly.compile(bytes);
+    if (WebAssembly.Module.imports(candidate).length) throw new Error('Sterownik musi działać bez importów z hosta.');
+    module = candidate;
     return true;
   }
   if (op === 'tests') {
@@ -48,11 +50,15 @@ async function process({ op, name, lesson, bytes, situation, count }) {
     for (const name of lessonScenarios[lesson]) {
       const exercise = scenario[name];
       const reference = timeline(referenceController(lesson), exercise);
+      const trace = [];
       try {
-        const trace = timeline(await cController(), exercise);
+        timeline(await cController(), exercise, trace);
         traces[name] = { trace, reference, checks: evaluate(name, trace) };
       } catch (error) {
-        traces[name] = { trace: [], reference, checks: [{ name: 'Wykonanie sterownika', passed: false, detail: error.message }] };
+        const detail = trace.length ? error.message + ' Możesz wrócić do ostatniego poprawnego cyklu.' : error.message;
+        traces[name] = { trace, reference, checks: [
+          { name: 'Wykonanie sterownika', passed: false, detail, time: error.time },
+        ] };
       }
     }
     return traces;

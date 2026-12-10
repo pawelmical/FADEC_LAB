@@ -18,7 +18,7 @@ export function createPlant(atIdle) {
 export function readFrame(plant, situation = {}) {
   const { throttle = 0, start = false, stop = false, fault = '' } = situation;
   if (stop && plant.mode !== OFF) plant.mode = STOP;
-  if (start && plant.mode === OFF) {
+  if (!stop && start && plant.mode === OFF) {
     plant.mode = START;
     plant.startTick = plant.tick;
   }
@@ -116,7 +116,7 @@ export function referenceController(lesson) {
   return input => {
     const off = { fuel: 0, starter: 0, ignition: 0 };
     if (input.mode === START) {
-      if (input.egt >= 650 || input.startTime >= 9) abort = true;
+      if (!input.n2aValid || input.egt >= 650 || input.startTime >= 9) abort = true;
       if (abort) return off;
       if (input.n2a < 20) return { ...off, starter: 1 };
       return { fuel: IDLE_FUEL, starter: 1, ignition: 1 };

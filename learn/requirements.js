@@ -1,4 +1,4 @@
-import { DT, MAX_FUEL, START, RUN } from './model.js';
+import { DT, IDLE_FUEL, MAX_FUEL, START, RUN } from './model.js';
 
 export const lessonScenarios = {
   fuel: ['step'], feedback: ['load'], start: ['normal', 'hot', 'hung'], sensors: ['loss', 'freeze'],
@@ -39,8 +39,11 @@ export function evaluate(name, trace) {
       'Porównaj polecenie z N2 zmierzonym na początku cyklu.'));
     const firstRun = trace.find(p => p.mode === RUN);
     if (name === 'normal') {
-      checks.push(result('Przejście na bieg jałowy', firstRun?.time < 8 && end.mode === RUN, firstRun || end,
-        'Nominalny rozruch powinien przejść do RUN przed 8 s.'));
+      const unstable = firstRun && trace.slice(trace.indexOf(firstRun)).find(p =>
+        p.mode !== RUN || !p.flame || (p.time >= 13 &&
+          (!near(p.n1, 27, 3) || !near(p.n2, 60, 3) || !near(p.fuel, IDLE_FUEL, .03))));
+      checks.push(result('Przejście i utrzymanie biegu jałowego', firstRun?.time < 8 && !unstable, unstable || firstRun || end,
+        'Osiągnij RUN przed 8 s i utrzymaj spalanie. W ostatniej sekundzie N1, N2 i dawka powinny być blisko wartości biegu jałowego.'));
       checks.push(check('Rozrusznik i zapłon wyłączone w RUN', trace,
         p => p.input.mode === RUN && (p.command.starter || p.command.ignition), 'Tryb RUN korzysta z osobnej gałęzi sterownika.'));
     } else {
@@ -55,19 +58,25 @@ export function evaluate(name, trace) {
   if (name === 'loss') {
     checks.push(result('Praca przy jednoznacznej utracie N2 A', end.n1 > 68 && end.fuel > .8, end,
       'Brak kanału A jest oznaczony jako nieważny. Sprawny kanał B pozwala dokończyć przyspieszanie.'));
-    const finalWindow = trace.filter(p => p.time >= 11);
-    checks.push(check('Ogranicznik działa na podstawie N2 B', finalWindow,
-      p => p.n2 > 94.5 || p.fuel < 1.02 || p.fuel > 1.16,
-      'W ostatniej sekundzie N2 nie przekracza 94,5%, a paliwo wynosi 1,02–1,16 kg/s przy maksymalnym żądaniu.'));
+    const beforeLimit = trace.find(p =>
+      !p.input.n2aValid && p.input.n2bValid && p.input.n2b <= 92 &&
+      p.input.demand >= 1.21 && p.fuel >= 1.18);
+    const overLimit = trace.find(p => p.time >= 11 &&
+      (p.n2 > 94.5 || p.fuel < 1.02 || p.fuel > 1.16));
+    checks.push(result('Ogranicznik reaguje po wzroście N2 B', beforeLimit && !overLimit,
+      overLimit || end, 'Przed dojściem do 92% N2 B przy maksymalnym żądaniu dawka osiąga co najmniej 1,18 kg/s. W ostatniej sekundzie N2 wynosi najwyżej 94,5%, a dawka 1,02–1,16 kg/s.'));
   }
   if (name === 'freeze') {
-    const disagreement = trace.find(p => Math.abs(p.input.n2a - p.input.n2b) >= 4);
+    const disagreement = trace.find(p =>
+      p.input.n2aValid && p.input.n2bValid && Math.abs(p.input.n2a - p.input.n2b) >= 4);
     checks.push(result('Dwa ważne odczyty zaczynają się różnić', disagreement, disagreement || end,
       'Stałe odcięcie zaniża ciąg i nie pozwala ujawnić się usterce.'));
     const after = disagreement ? trace.filter(p => p.time >= disagreement.time + 1.2) : [];
+    const reachedHigherFuel = disagreement && disagreement.input.previous >= .47;
+    const outsideRange = after.find(p => p.fuel < .21 || p.fuel > .451);
     checks.push(result('Tryb ograniczony po niejednoznacznej rozbieżności',
-      after.length && after.every(p => p.fuel <= .451) && end.fuel >= .21,
-      after.find(p => p.fuel > .451) || end, 'Po wykryciu różnicy dawka schodzi do najwyżej 0,45 kg/s i pozostaje powyżej biegu jałowego.'));
+      reachedHigherFuel && after.length && !outsideRange, outsideRange || disagreement || end,
+      'Przed wykryciem rozbieżności dawka osiąga co najmniej 0,47 kg/s. Po wykryciu spada do najwyżej 0,45 kg/s i nie schodzi poniżej zakresu biegu jałowego.'));
   }
   return checks;
 }
