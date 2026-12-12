@@ -1,21 +1,22 @@
+import { t } from './learn/locale.js';
 import { createEngine } from './engine.js';
 import { OFF, START, RUN, STOP, DT } from './learn/model.js';
 
 const byId = id => document.getElementById(id);
 const parts = [
-  { label: 'Wentylator', anchor: [-3.65, 1.99, .75], description: 'Wał N1 napędza przedni wentylator. Większość powietrza omija rdzeń silnika i wytwarza ciąg.' },
-  { label: 'Sprężarka', anchor: [-1.81, -2.02, .38], description: 'Stopnie sprężarki podnoszą ciśnienie powietrza przed spalaniem. Pokazane stopnie wysokiego ciśnienia obracają się z wałem N2.' },
-  { label: 'Komora spalania', anchor: [.25, 1.70, .31], description: 'Wtryskiwacze podają paliwo do sprężonego powietrza. Gorące spaliny przepływają dalej przez turbiny.' },
-  { label: 'Turbiny', anchor: [2.26, -1.59, .54], description: 'Turbiny odbierają energię spalinom. Przednie stopnie napędzają wał N2, a tylne wał N1 i wentylator.' },
+  { label: t('Wentylator', 'Fan'), anchor: [-3.65, 1.99, .75], description: t('Wał N1 napędza przedni wentylator. Większość powietrza omija rdzeń silnika i wytwarza ciąg.', 'The low-pressure shaft (N1) drives the fan. Most of the air bypasses the core and provides thrust.') },
+  { label: t('Sprężarka', 'Compressor'), anchor: [-1.81, -2.02, .38], description: t('Stopnie sprężarki podnoszą ciśnienie powietrza przed spalaniem. Pokazane stopnie wysokiego ciśnienia obracają się z wałem N2.', 'The compressor raises air pressure before combustion. The high-pressure stages turn with the N2 shaft.') },
+  { label: t('Komora spalania', 'Combustor'), anchor: [.25, 1.70, .31], description: t('Wtryskiwacze podają paliwo do sprężonego powietrza. Gorące spaliny przepływają dalej przez turbiny.', 'Injectors spray fuel into compressed air. Hot combustion gases flow through the turbines.') },
+  { label: t('Turbiny', 'Turbines'), anchor: [2.26, -1.59, .54], description: t('Turbiny odbierają energię spalinom. Przednie stopnie napędzają wał N2, a tylne wał N1 i wentylator.', 'The turbines extract energy from the exhaust gases. The front stages drive N2 and the rear stages drive N1 and the fan.') },
 ];
 
 let engine;
 try {
   engine = createEngine(byId('scene'), byId('annotations'), parts);
 } catch (error) {
-  console.warn('Nie udało się uruchomić widoku WebGL', error);
+  console.warn(t('Nie udało się uruchomić widoku WebGL', 'WebGL initialization failed'), error);
   byId('fallback').hidden = false;
-  byId('view-label').textContent = 'WIDOK STATYCZNY';
+  byId('view-label').textContent = t('WIDOK STATYCZNY', 'STATIC VIEW');
   byId('view-hints').hidden = true;
   byId('cut').parentElement.hidden = true;
 }
@@ -50,10 +51,10 @@ byId('zoom-in').addEventListener('click', () => engine?.adjustZoom(1.16));
 byId('zoom-out').addEventListener('click', () => engine?.adjustZoom(1 / 1.16));
 
 const channels = [
-  { key: 'n1', label: 'N1 · Wał niskiego ciśnienia', unit: '%', range: [0, 105], color: '#70dfed', note: 'Wentylator i turbina niskiego ciśnienia' },
-  { key: 'n2', label: 'N2 · Wał wysokiego ciśnienia', unit: '%', range: [0, 105], color: '#9aaafa', note: 'Rdzeń silnika' },
-  { key: 'egt', label: 'EGT · Temperatura spalin', unit: '°C', range: [0, 900], color: '#f5ae73', note: 'Za turbiną' },
-  { key: 'fuel', label: 'Przepływ paliwa', unit: 'kg/s', range: [0, 1.4], color: '#7ee5be', note: 'Dawka wyznaczona przez FADEC' },
+  { key: 'n1', label: t('N1 · Wał niskiego ciśnienia', 'N1 · Low-pressure spool'), unit: '%', range: [0, 105], color: '#70dfed', note: t('Wentylator i turbina niskiego ciśnienia', 'Fan and low-pressure turbine') },
+  { key: 'n2', label: t('N2 · Wał wysokiego ciśnienia', 'N2 · High-pressure spool'), unit: '%', range: [0, 105], color: '#9aaafa', note: t('Rdzeń silnika', 'Engine core') },
+  { key: 'egt', label: t('EGT · Temperatura spalin', 'EGT · Exhaust gas temperature'), unit: '°C', range: [0, 900], color: '#f5ae73', note: t('Za turbiną', 'Downstream of the turbine') },
+  { key: 'fuel', label: t('Przepływ paliwa', 'Fuel flow'), unit: 'kg/s', range: [0, 1.4], color: '#7ee5be', note: t('Dawka wyznaczona przez FADEC', 'Fuel flow set by FADEC') },
 ];
 const gauges = channels.map(channel => {
   const element = document.createElement('article');
@@ -75,13 +76,13 @@ let lastSample = 0;
 let training;
 
 const status = {
-  off: ['WYŁĄCZONY', '', 'Gotowy do rozruchu', 'Po uruchomieniu obserwuj N2. Sterownik poda paliwo po rozpędzeniu sprężarki wysokiego ciśnienia.'],
-  crank: ['ROZRUCH', 'warm', 'Rozrusznik rozpędza N2', 'FADEC czeka, aż obroty rdzenia osiągną próg podania paliwa w modelu.'],
-  ignition: ['ROZRUCH', 'warm', 'Paliwo i zapłon', 'Temperatura spalin rośnie. Turbina zaczyna napędzać sprężarkę, a wentylator nabiera obrotów.'],
-  idle: ['BIEG JAŁOWY', 'run', 'Utrzymywanie biegu jałowego', 'FADEC dostosowuje przepływ paliwa, by utrzymać stabilne obroty. Przesuń manetkę, aby zażądać większego ciągu.'],
-  ramp: ['PRACA', 'run', 'Ograniczenie tempa wzrostu dawki', 'Żądanie rośnie natychmiast. FADEC zwiększa przepływ paliwa stopniowo, a wirniki rozpędzają się z opóźnieniem.'],
-  steady: ['PRACA', 'run', 'Dawka odpowiada żądaniu ciągu', 'Przepływ paliwa jest już blisko wartości docelowej. Przy stałym położeniu manetki N1 i N2 stabilizują się na nowych obrotach.'],
-  stop: ['WYGASZANIE', 'warm', 'Dopływ paliwa odcięty', 'Wirniki nadal obracają się siłą bezwładności, a temperatura spalin spada.'],
+  off: [t('WYŁĄCZONY', 'OFF'), '', t('Gotowy do rozruchu', 'Ready to start'), t('Po uruchomieniu obserwuj N2. Sterownik poda paliwo po rozpędzeniu sprężarki wysokiego ciśnienia.', 'Watch N2 during startup. The controller adds fuel once the high-pressure compressor is spinning fast enough.')],
+  crank: [t('ROZRUCH', 'STARTING'), 'warm', t('Rozrusznik rozpędza N2', 'Starter spins up N2'), t('FADEC czeka, aż obroty rdzenia osiągną próg podania paliwa w modelu.', 'FADEC waits for the core to reach the fuel introduction speed set in this model.')],
+  ignition: [t('ROZRUCH', 'STARTING'), 'warm', t('Paliwo i zapłon', 'Fuel and ignition'), t('Temperatura spalin rośnie. Turbina zaczyna napędzać sprężarkę, a wentylator nabiera obrotów.', 'Exhaust gas temperature rises. The turbine starts driving the compressor and the fan speeds up.')],
+  idle: [t('BIEG JAŁOWY', 'IDLE'), 'run', t('Utrzymywanie biegu jałowego', 'Holding idle'), t('FADEC dostosowuje przepływ paliwa, by utrzymać stabilne obroty. Przesuń manetkę, aby zażądać większego ciągu.', 'FADEC adjusts fuel flow to keep the engine speed steady. Advance the throttle to request more thrust.')],
+  ramp: [t('PRACA', 'RUNNING'), 'run', t('Ograniczenie tempa wzrostu dawki', 'Limiting the rise in fuel flow'), t('Żądanie rośnie natychmiast. FADEC zwiększa przepływ paliwa stopniowo, a wirniki rozpędzają się z opóźnieniem.', 'Demand jumps immediately. FADEC increases fuel flow gradually and the spools take time to accelerate.')],
+  steady: [t('PRACA', 'RUNNING'), 'run', t('Dawka odpowiada żądaniu ciągu', 'Fuel flow matches demand'), t('Przepływ paliwa jest już blisko wartości docelowej. Przy stałym położeniu manetki N1 i N2 stabilizują się na nowych obrotach.', 'Fuel flow is close to its target. Hold the throttle steady as N1 and N2 settle at their new speeds.')],
+  stop: [t('WYGASZANIE', 'SHUTDOWN'), 'warm', t('Dopływ paliwa odcięty', 'Fuel cut off'), t('Wirniki nadal obracają się siłą bezwładności, a temperatura spalin spada.', 'The spools coast down as exhaust gas temperature falls.')],
 };
 
 function setPhase(phase) {
@@ -131,17 +132,17 @@ function step(dt) {
 
 function renderTrainingStatus() {
   const { sample, running, actions } = training;
-  const modeName = ['WYŁĄCZONY', 'ROZRUCH', 'PRACA', 'WYGASZANIE'][sample.mode];
-  byId('state').textContent = running ? modeName : 'PAUZA';
+  const modeName = [t('WYŁĄCZONY', 'OFF'), t('ROZRUCH', 'STARTING'), t('PRACA', 'RUNNING'), t('WYGASZANIE', 'SHUTDOWN')][sample.mode];
+  byId('state').textContent = running ? modeName : t('PAUZA', 'PAUSED');
   byId('state').dataset.tone = sample.mode === RUN ? 'run' : sample.mode === START ? 'warm' : '';
   byId('start').disabled = !actions?.start || sample.mode !== OFF;
   byId('stop').disabled = !actions?.stop || sample.mode === OFF || sample.mode === STOP;
   byId('throttle').disabled = !actions?.throttle || sample.mode !== RUN;
   showThrottle(Math.round((training.throttle ?? sample.throttle) * 100));
   setPauseLabel(!running);
-  byId('live-text').textContent = running ? (actions ? 'KOD C' : 'ODTWARZANIE') : 'WSTRZYMANO';
-  updateDecision(actions ? 'Twój sterownik · próba ręczna' : 'Twój sterownik · przebieg próby',
-    'Manetka, czujniki i zastosowana dawka pochodzą z próby podłączonego sterownika C. Wejścia i wyjścia bieżącego cyklu są w sekcji Programuj FADEC.');
+  byId('live-text').textContent = running ? (actions ? t('KOD C', 'C CODE') : t('ODTWARZANIE', 'REPLAY')) : t('WSTRZYMANO', 'PAUSED');
+  updateDecision(actions ? t('Twój sterownik · próba ręczna', 'Your controller · manual run') : t('Twój sterownik · przebieg próby', 'Your controller · replay'),
+    t('Manetka, czujniki i zastosowana dawka pochodzą z próby podłączonego sterownika C. Wejścia i wyjścia bieżącego cyklu są w sekcji Programuj FADEC.', 'The connected C controller is driving this simulation. Open Program FADEC to inspect the inputs and outputs for each cycle.'));
 }
 
 function updateDecision(title, explanation) {
@@ -163,7 +164,7 @@ function updateStatus() {
   }
   const [label, tone, title, explanation] = status[key];
   const state = byId('state');
-  state.textContent = paused ? 'PAUZA' : label;
+  state.textContent = paused ? t('PAUZA', 'PAUSED') : label;
   state.dataset.tone = paused ? '' : tone;
   updateDecision(title, explanation);
   byId('start').disabled = paused || sim.phase !== 'off';
@@ -175,7 +176,7 @@ function drawGraphs(sample) {
   for (const gauge of gauges) {
     const { ctx, canvas, history, range, color } = gauge;
     const value = (training?.sample ?? sim)[gauge.key];
-    gauge.number.textContent = gauge.key === 'fuel' ? value.toFixed(2).replace('.', ',') : Math.round(value);
+    gauge.number.textContent = gauge.key === 'fuel' ? value.toFixed(2).replace('.', t(',', '.')) : Math.round(value);
     if (sample) {
       history.push(value);
       if (history.length > 110) history.shift();
@@ -256,13 +257,13 @@ function setPauseLabel(value) {
   const icon = document.createElement('span');
   icon.className = 'control-icon ' + (value ? 'play-icon' : 'pause-icon');
   icon.setAttribute('aria-hidden', 'true');
-  button.append(icon, document.createTextNode(value ? ' Wznów' : ' Pauza'));
+  button.append(icon, document.createTextNode(value ? t(' Wznów', ' Resume') : t(' Pauza', ' Pause')));
 }
 
 function setPaused(value) {
   paused = value;
   setPauseLabel(value);
-  byId('live-text').textContent = paused ? 'WSTRZYMANO' : 'NA ŻYWO';
+  byId('live-text').textContent = paused ? t('WSTRZYMANO', 'PAUSED') : t('NA ŻYWO', 'LIVE');
   updateStatus();
 }
 byId('pause').addEventListener('click', () => training ? training.toggle() : setPaused(!paused));
@@ -301,7 +302,7 @@ export function connectTraining(options) {
   byId('training-label').textContent = options.label + ' · ';
   byId('training-fault-label').hidden = !options.actions || !options.faults.length;
   const select = byId('training-fault');
-  select.replaceChildren(new Option('Brak', ''));
+  select.replaceChildren(new Option(t('Brak', 'None'), ''));
   for (const [value, label] of options.faults) select.add(new Option(label, value));
   select.onchange = () => options.actions?.fault(select.value);
   updateStatus();

@@ -1,3 +1,4 @@
+import { t } from './locale.js';
 import { DT, scenario, createPlant, readFrame, advancePlant, samplePlant, referenceController } from './model.js';
 import { evaluate, lessonScenarios } from './requirements.js';
 
@@ -8,7 +9,7 @@ async function cController() {
   const instance = await WebAssembly.instantiate(module, {});
   const api = instance.exports;
   for (const key of ['tick', 'get_fuel', 'get_starter', 'get_ignition']) {
-    if (typeof api[key] !== 'function') throw new Error('Brak wymaganej funkcji w module WebAssembly.');
+    if (typeof api[key] !== 'function') throw new Error(t('Brak wymaganej funkcji w module WebAssembly.', 'The WebAssembly module is missing a required function.'));
   }
   return input => {
     api.tick(input.throttle, input.demand, input.previous, input.n1, input.n2a, input.n2b, input.egt,
@@ -24,7 +25,7 @@ function advance(plant, controller, situation) {
     advancePlant(plant, command, situation);
     return samplePlant(plant, input, command);
   } catch (error) {
-    const failure = new Error('Cykl ' + input.time.toFixed(2) + ' s — ' + error.message);
+    const failure = new Error(t('Cykl ', 'Cycle ') + input.time.toFixed(2) + ' s — ' + error.message);
     failure.time = input.time;
     throw failure;
   }
@@ -41,7 +42,7 @@ function timeline(controller, exercise, trace = []) {
 async function process({ op, name, lesson, bytes, situation, count }) {
   if (op === 'load') {
     const candidate = await WebAssembly.compile(bytes);
-    if (WebAssembly.Module.imports(candidate).length) throw new Error('Sterownik musi działać bez importów z hosta.');
+    if (WebAssembly.Module.imports(candidate).length) throw new Error(t('Sterownik musi działać bez importów z hosta.', 'The controller must run without host imports.'));
     module = candidate;
     return true;
   }
@@ -55,9 +56,9 @@ async function process({ op, name, lesson, bytes, situation, count }) {
         timeline(await cController(), exercise, trace);
         traces[name] = { trace, reference, checks: evaluate(name, trace) };
       } catch (error) {
-        const detail = trace.length ? error.message + ' Możesz wrócić do ostatniego poprawnego cyklu.' : error.message;
+        const detail = trace.length ? error.message + t(' Możesz wrócić do ostatniego poprawnego cyklu.', ' You can return to the last valid cycle.') : error.message;
         traces[name] = { trace, reference, checks: [
-          { name: 'Wykonanie sterownika', passed: false, detail, time: error.time },
+          { name: t('Wykonanie sterownika', 'Controller execution'), passed: false, detail, time: error.time },
         ] };
       }
     }
@@ -74,7 +75,7 @@ async function process({ op, name, lesson, bytes, situation, count }) {
     }
     return samples;
   }
-  throw new Error('Nieznane polecenie symulatora: ' + (name || op));
+  throw new Error(t('Nieznane polecenie symulatora: ', 'Unknown simulator command: ') + (name || op));
 }
 
 self.onmessage = async ({ data }) => {

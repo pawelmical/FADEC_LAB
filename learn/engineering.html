@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d131b">
+  <title>How FADEC software works — FADEC Lab</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="workshop.css">
+  <style>
+    .analysis { max-width: 930px; margin: 35px auto 55px; line-height: 1.65; }
+    .analysis p, .analysis li, .analysis td { color: #b6c4d2; }
+    .analysis p { margin: 10px 0; }
+    .analysis h2 { font-size: 24px; margin: 26px 0 6px; }
+    .analysis li { margin: 5px 0; }
+    .analysis ol, .analysis ul { padding-left: 24px; }
+    .analysis a { color: var(--cyan); }
+    .analysis table { border-collapse: collapse; width: 100%; }
+    .analysis th, .analysis td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .analysis .table { overflow-x: auto; }
+    .analysis .lead { font-size: 17px; }
+    .analysis code { font-family: var(--mono); color: #a7ebef; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="frame bar">
+      <div class="brand"><div class="mark" aria-hidden="true"></div><div>FADEC <strong>LAB</strong></div></div>
+      <nav class="lab-nav" aria-label="Lab navigation"><a href="../en.html#model">3D engine</a><a href="../en.html#programuj">Program FADEC</a><a lang="pl" hreflang="pl" href="analiza.html" aria-label="Polski">PL</a></nav>
+    </div>
+  </header>
+  <main class="frame analysis">
+    <h1>How FADEC software works</h1>
+    <p class="lead">FADEC stands for Full Authority Digital Engine Control. A pilot or aircraft system requests thrust. The controller combines sensor readings, control schedules and limits to command actuators. The lab lets you explore that process in a simplified turbofan.</p>
+    <h2>From requirements to actuator commands</h2>
+    <ol>
+      <li><strong>Define what to verify.</strong> Specify the demands, modes, limits and failures the system must handle. Identify the data behind each decision and the evidence needed to verify it. US engine regulations cover control functions, mode transitions, failures, software and response to thrust or power demands. <a href="https://www.law.cornell.edu/cfr/text/14/33.28">14 CFR § 33.28</a> · <a href="https://www.law.cornell.edu/cfr/text/14/33.73">14 CFR § 33.73</a></li>
+      <li><strong>Read inputs and determine the mode.</strong> Input processing converts sensor and aircraft signals and assesses their quality. Checks can include range, rate of change, validity flags, age and agreement with independent sources. Mode logic distinguishes start, running and shutdown. Transitions between channels or modes also need verification. <a href="https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_33.28-3.pdf">FAA AC 33.28-3, chapters 5, 6 and 10</a></li>
+      <li><strong>Calculate targets and apply limits.</strong> Demand and operating conditions determine a target such as fan speed (N1) or engine pressure ratio (EPR). Feedback corrects the scheduled command. Limits can account for speed, temperature, transient response and compressor surge margin. The architecture varies by engine. Here, linear relationships stand in for maps and the limiter acts on simplified fuel flow. <a href="https://www.faa.gov/regulations_policies/handbooks_manuals/aviation/amt_powerplant_handbook.pdf">FAA AMT Handbook—Powerplant, chapters 2 and 10</a></li>
+      <li><strong>Observe the response.</strong> Valve dynamics and travel limits affect actual fuel flow. In the lab, the actuator layer only checks the mode and bounds the flow. Spool speeds and temperature respond with a lag. Compare the C command with applied flow in the cycle inspector, then check the resulting engine response on the chart.</li>
+    </ol>
+    <h2>What to watch for</h2>
+    <div class="table"><table>
+      <thead><tr><th>Experiment</th><th>What the test shows</th><th>Model limitations</th></tr></thead>
+      <tbody>
+        <tr><th>Throttle step</th><td>Demand jumps, fuel flow changes at a limited rate and N1 follows with a delay.</td><td>Lesson limits are fixed. Actual acceleration and deceleration schedules may depend on operating conditions, speed and configuration.</td></tr>
+        <tr><th>Speed correction</th><td>A feedforward schedule sets the base flow. Proportional feedback reduces the N1 error after a load step. Some steady-state error may remain.</td><td>This test cannot establish stability across the operating envelope. It omits measurement delay, quantization and valve dynamics. Integral control needs a separate design that accounts for saturation.</td></tr>
+        <tr><th>Hot and hung starts</th><td>Rising EGT indicates combustion here. A hot start exceeds the temperature threshold. During a hung start the core fails to reach idle transition speed after ignition.</td><td>The model switches to RUN at its own speed threshold and commands fuel and ignition together. Failed ignition, retries, purging and timing limits depend on the installation. <a href="https://www.faa.gov/regulations_policies/handbooks_manuals/aviation/amt_powerplant_handbook.pdf">FAA Powerplant, p. 10-57</a></td></tr>
+        <tr><th>Invalid or frozen signal</th><td>When A reports a fault, a valid B can take over. When two apparently valid readings disagree, the difference alone cannot identify the failed sensor.</td><td>The exercise restricts operation until reset. Real fault handling varies. Two N2 readings represent sensor inputs, not two complete independent control computers.</td></tr>
+      </tbody>
+    </table></div>
+    <h2>What FADEC Lab verifies</h2>
+    <p>Each simulated controller cycle lasts <strong>20 ms</strong>. The simulator samples inputs, calls <code>fadec_step</code>, checks the command and updates the plant. The chart uses the input timestamp. The inspector distinguishes input readings from applied outputs. Production tasks may have different rates, timestamps, priorities and execution budgets.</p>
+    <p>C and Ada use the same model, seven scenarios and matching test criteria. Each automatic run starts a fresh controller instance under the same initial conditions as the reference. Select a failed check to inspect the offending cycle when a trace is available. Different algorithms can meet the same requirements.</p>
+    <p>The thresholds of 20% N2, 650°C EGT and 9 seconds and the controller gains are specific to these exercises. The lab omits compressor maps, detailed sensors and actuators, the altitude and airspeed envelope, power supply effects and partial equipment failures. Use approved documentation for real engine parameters and procedures.</p>
+    <h2>Production engineering</h2>
+    <p>Engineers trace system and software requirements through implementation and verification evidence. Target hardware and hardware-in-the-loop tests can reveal timing problems, reset effects, sensor failures and switching behavior. Teams evaluate test adequacy, required coverage, configuration and changes in light of function criticality. FAA AC 20-115D recognizes DO-178C as one acceptable means of compliance for airborne software. Both C and Ada can express the control logic. Each implementation and its integration require verification. <a href="https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_33.28-3.pdf">FAA AC 33.28-3, chapter 9</a> · <a href="https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_20-115D.pdf">FAA AC 20-115D</a></p>
+    <h2>Running your code</h2>
+    <p>The first build downloads a pinned release of Clang 22 from this site. Source code stays in the browser. The compiler and controller run in separate workers. C compiles to freestanding WebAssembly with no host function imports, bounded memory and operation timeouts. These limits let the lab stop infinite loops. They cannot establish worst-case execution time on target hardware.</p>
+    <p><a href="../en.html#programuj">Back to the first lesson</a> · <a href="ada/FADEC_Ada.zip" download>Download Ada exercises and tests (Polish)</a></p>
+  </main>
+</body>
+</html>

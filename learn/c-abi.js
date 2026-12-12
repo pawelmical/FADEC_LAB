@@ -1,18 +1,19 @@
-export const HEADER = `enum Mode { OFF, START, RUN, STOP };
+import { t } from './locale.js';
+export const headerFor = t => `enum Mode { OFF, START, RUN, STOP };
 
 typedef struct {
     float throttle;      /* 0..1 */
-    float fuel_demand;   /* plan dawki, kg/s */
-    float fuel_applied;  /* zastosowana dawka z poprzedniego cyklu, kg/s */
-    float n1, n2_a, n2_b; /* procent prędkości odniesienia */
-    float egt;           /* stopnie C */
+    float fuel_demand;   /* ${t('plan dawki', 'scheduled fuel flow')}, kg/s */
+    float fuel_applied;  /* ${t('zastosowana dawka z poprzedniego cyklu', 'previous applied fuel flow')}, kg/s */
+    float n1, n2_a, n2_b; /* ${t('procent prędkości odniesienia', 'percent of reference speed')} */
+    float egt;           /* ${t('stopnie C', 'degrees C')} */
     float dt, time_s, start_s;
     int mode, n2_a_valid, n2_b_valid;
 } Inputs;
 
 typedef struct {
-    float fuel;          /* żądany przepływ, kg/s */
-    int starter, ignition; /* 0 lub 1 */
+    float fuel;          /* ${t('żądany przepływ', 'commanded flow')}, kg/s */
+    int starter, ignition; /* ${t('0 lub 1', '0 or 1')} */
 } Outputs;
 
 static inline float minf(float a, float b) { return a < b ? a : b; }
@@ -39,6 +40,8 @@ static inline Outputs run_fuel(Inputs in, float target)
 Outputs fadec_step(Inputs in);
 `;
 
+export const HEADER = headerFor(t);
+
 const BRIDGE = `
 static volatile Outputs output;
 void tick(float throttle, float demand, float previous,
@@ -55,5 +58,5 @@ int get_ignition(void) { return output.ignition; }
 `;
 
 export function translationUnit(code) {
-  return HEADER + '\n#line 1 "sterownik.c"\n' + code + '\n#line 1 "adapter.c"\n' + BRIDGE;
+  return HEADER + `\n#line 1 "${t('sterownik.c', 'controller.c')}"\n` + code + '\n#line 1 "adapter.c"\n' + BRIDGE;
 }

@@ -1,3 +1,5 @@
+const t = new URLSearchParams(location.search).get('lang') === 'en'
+  ? (_, en) => en : pl => pl;
 /* global importScripts, clangWasmToolchain, fflate */
 const vendor = new URL('../vendor/clang/', self.location.href);
 const compilerAssets = new URL('assets-0.3.0/', vendor);
@@ -7,12 +9,12 @@ let build = 0;
 function requireGzipSupport() {
   if (typeof DecompressionStream === 'function') return;
   if (typeof TransformStream !== 'function') {
-    throw new Error('Ta przeglądarka nie obsługuje strumieni potrzebnych do odczytu kompilatora. Spróbuj w aktualnej wersji przeglądarki.');
+    throw new Error(t('Ta przeglądarka nie obsługuje strumieni potrzebnych do odczytu kompilatora. Spróbuj w aktualnej wersji przeglądarki.', 'Your browser lacks the streaming support needed to load the compiler. Try an up-to-date browser.'));
   }
   importScripts(new URL('fflate-0.8.2.umd.js', vendor).href);
   self.DecompressionStream = class GzipDecompressionStream {
     constructor(format) {
-      if (format !== 'gzip') throw new TypeError('Obsługiwany format kompresji to gzip.');
+      if (format !== 'gzip') throw new TypeError(t('Obsługiwany format kompresji to gzip.', 'Only gzip compression is supported.'));
       let gzip;
       const stream = new TransformStream({
         start(controller) {
@@ -33,10 +35,10 @@ function requireGzipSupport() {
 
 async function initialize() {
   if (typeof WebAssembly !== 'object') {
-    throw new Error('Kompilator wymaga WebAssembly. Sprawdź ustawienia przeglądarki lub otwórz warsztat w innej przeglądarce.');
+    throw new Error(t('Kompilator wymaga WebAssembly. Sprawdź ustawienia przeglądarki lub otwórz warsztat w innej przeglądarce.', 'The compiler requires WebAssembly. Check your settings or try another browser.'));
   }
   if (!self.isSecureContext) {
-    throw new Error('Otwórz warsztat przez HTTPS albo lokalnie pod adresem localhost.');
+    throw new Error(t('Otwórz warsztat przez HTTPS albo lokalnie pod adresem localhost.', 'Open the workshop over HTTPS or on localhost.'));
   }
   requireGzipSupport();
   try {
@@ -46,7 +48,7 @@ async function initialize() {
       onProgress: progress => postMessage({ progress }),
     });
   } catch (error) {
-    throw new Error('Nie udało się uruchomić Clang. Odśwież stronę, sprawdź połączenie i ponów próbę.\n\n' + error.message);
+    throw new Error(t('Nie udało się uruchomić Clang. Odśwież stronę, sprawdź połączenie i ponów próbę.\n\n', 'Clang could not start. Check your connection, refresh and try again.\n\n') + error.message);
   }
 }
 
@@ -73,7 +75,7 @@ async function compile(source) {
   const diagnostics = clangWasmToolchain.compilerDiagnostics(raw).join('\n');
   if (error) {
     if (diagnostics.includes('undefined symbol: fadec_step')) {
-      throw new Error('Zdefiniuj funkcję Outputs fadec_step(Inputs in). Jej szablon znajdziesz po wybraniu „Przywróć kod początkowy”.\n\n' + diagnostics);
+      throw new Error(t('Zdefiniuj funkcję Outputs fadec_step(Inputs in). Jej szablon znajdziesz po wybraniu „Przywróć kod początkowy”.\n\n', 'Define Outputs fadec_step(Inputs in). Select “Restore starter code” for a template.\n\n') + diagnostics);
     }
     throw new Error(diagnostics || error.message);
   }

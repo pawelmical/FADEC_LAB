@@ -1,3 +1,4 @@
+import { t } from './locale.js';
 import {
   basicSetup, cpp, HighlightStyle, indentUnit, syntaxHighlighting, lintGutter, setDiagnostics,
   Compartment, EditorState, EditorView, keymap, tags,
@@ -61,7 +62,7 @@ export function codeEditor(parent, { text, readOnly, onChange, onRun }) {
         EditorState.tabSize.of(4),
         readOnlyMode.of(editing(locked)),
         EditorView.contentAttributes.of({
-          'aria-label': 'Kod sterownika C', 'aria-describedby': 'editor-shortcut',
+          'aria-label': t('Kod sterownika C', 'C controller code'), 'aria-describedby': 'editor-shortcut',
           spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off',
         }),
         EditorView.updateListener.of(update => {
@@ -75,7 +76,7 @@ export function codeEditor(parent, { text, readOnly, onChange, onRun }) {
   const view = new EditorView({ state: makeState(text, locked), parent });
   view.scrollDOM.tabIndex = 0;
   view.scrollDOM.setAttribute('role', 'region');
-  view.scrollDOM.setAttribute('aria-label', 'Przewijanie edytora C');
+  view.scrollDOM.setAttribute('aria-label', t('Przewijanie edytora C', 'Scroll C editor'));
   return {
     setText(value, resetHistory = false) {
       writing = true;

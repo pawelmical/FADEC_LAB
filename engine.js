@@ -1,3 +1,4 @@
+import { t } from './learn/locale.js';
 import * as T from './vendor/three.module.min.js';
 
 const gapStart = 0.94;
@@ -261,7 +262,7 @@ export function createEngine(container, labels, parts) {
 
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label', 'Silnik 3D. Obracaj strzałkami. Zmieniaj zbliżenie klawiszami plus i minus.');
+  canvas.setAttribute('aria-label', t('Silnik 3D. Obracaj strzałkami. Zmieniaj zbliżenie klawiszami plus i minus.', '3D engine. Rotate with the arrow keys. Zoom with plus and minus.'));
   canvas.addEventListener('keydown', event => {
     switch (event.key) {
       case 'ArrowLeft': yaw += .13; break;

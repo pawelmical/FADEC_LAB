@@ -1,5 +1,6 @@
+import { english, t } from './locale.js';
 import { connectTraining, updateTraining, disconnectTraining } from '../lab.js';
-import { HEADER, translationUnit } from './c-abi.js';
+import { HEADER, headerFor, translationUnit } from './c-abi.js';
 import { lessons } from './lessons.js';
 import { lessonScenarios } from './requirements.js';
 import { DT, OFF, RUN, scenario } from './model.js';
@@ -8,8 +9,10 @@ import { WorkerClient } from './worker-client.js';
 const byId = id => document.getElementById(id);
 const source = byId('source');
 const editorMount = byId('code-editor');
-const exportedHeader = '/* FADEC Lab — kontrakt C17 i kod sterownika zgodne z edytorem. */\n' + HEADER + '\n';
-const initialCompilerStatus = 'Kompilator uruchamia się w przeglądarce. Pierwsze użycie pobiera ok. 29 MB z tej strony.';
+const polishHeader = '/* FADEC Lab — kontrakt C17 i kod sterownika zgodne z edytorem. */\n' + headerFor(pl => pl) + '\n';
+const englishHeader = '/* FADEC Lab — C17 interface and controller code. */\n' + headerFor((_, en) => en) + '\n';
+const exportedHeader = english ? englishHeader : polishHeader;
+const initialCompilerStatus = t('Kompilator uruchamia się w przeglądarce. Pierwsze użycie pobiera ok. 29 MB z tej strony.', 'The compiler runs in your browser. The first build downloads about 29 MB from this site.');
 let editor;
 let problems = [];
 let lastDiagnostics = '';
@@ -18,7 +21,7 @@ const chart = byId('trial-chart');
 const ctx = chart.getContext('2d');
 const entries = {};
 const compiler = new WorkerClient(new URL('./compiler-worker.js', import.meta.url), undefined, 180000, value => {
-  if (busy) state('Pobieranie narzędzi Clang… ' + Math.round(100 * value) + '%');
+  if (busy) state(t('Pobieranie narzędzi Clang… ', 'Downloading Clang… ') + Math.round(100 * value) + '%');
 });
 const runner = new WorkerClient(new URL('./controller-worker.js', import.meta.url), { type: 'module' }, 3500);
 
@@ -32,12 +35,12 @@ let session;
 let generation = 0;
 
 const modes = ['OFF', 'START', 'RUN', 'STOP'];
-const number = (value, digits = 2) => value.toLocaleString('pl-PL', {
+const number = (value, digits = 2) => value.toLocaleString(t('pl-PL', 'en-US'), {
   minimumFractionDigits: digits, maximumFractionDigits: digits,
 });
 const graphDefinitions = {
-  fuel: { max: 1.3, label: 'kg/s', demand: sample => sample.input.demand, demandLabel: 'Żądanie dawki' },
-  n1: { max: 105, label: '%', demand: sample => 27 + 71 * sample.input.throttle, demandLabel: 'Cel N1' },
+  fuel: { max: 1.3, label: 'kg/s', demand: sample => sample.input.demand, demandLabel: t('Żądanie dawki', 'Fuel demand') },
+  n1: { max: 105, label: '%', demand: sample => 27 + 71 * sample.input.throttle, demandLabel: t('Cel N1', 'N1 target') },
   n2: { max: 105, label: '%' },
   egt: { max: 900, label: '°C' },
 };
@@ -52,7 +55,7 @@ function diagnostics(message = '') {
   const block = byId('compiler-diagnostics');
   block.hidden = !message;
   block.textContent = message;
-  problems = [...message.matchAll(/(?:^|\n)sterownik\.c:(\d+):(\d+): (fatal error|error|warning): (.+)/g)]
+  problems = [...message.matchAll(/(?:^|\n)(?:sterownik|controller)\.c:(\d+):(\d+): (fatal error|error|warning): (.+)/g)]
     .slice(0, 40).map(([, line, column, kind, description]) => ({
       line: Number(line), column: Number(column), severity: kind === 'warning' ? 'warning' : 'error', message: description,
     })).filter(problem => problem.line > 0 && problem.column > 0);
@@ -60,7 +63,7 @@ function diagnostics(message = '') {
   const target = problems.find(problem => problem.severity === 'error') ?? problems[0];
   const jump = byId('go-to-error');
   jump.hidden = !target || !editor;
-  jump.textContent = target ? 'Przejdź do linii ' + target.line : '';
+  jump.textContent = target ? t('Przejdź do linii ', 'Go to line ') + target.line : '';
   jump.onclick = target ? () => editor?.jumpTo(target) : null;
 }
 
@@ -100,6 +103,7 @@ function readDraft(item) {
 function choose(item) {
   clearSession();
   lesson = item;
+  updateLanguageLink();
   trials = undefined;
   compiled = undefined;
   compiledText = undefined;
@@ -147,18 +151,18 @@ function onEdit() {
   saveDraft();
   if (lastDiagnostics) {
     diagnostics();
-    if (!compiled) state('Kod został zmieniony. Skompiluj go ponownie.');
+    if (!compiled) state(t('Kod został zmieniony. Skompiluj go ponownie.', 'Code changed. Compile again.'));
   }
-  if (compiled && source.value !== compiledText) state('Edytujesz nową wersję. Przebiegi poniżej dotyczą poprzedniej kompilacji.');
-  else if (compiled) state('Kod jest zgodny z ostatnią kompilacją.', 'done');
+  if (compiled && source.value !== compiledText) state(t('Edytujesz nową wersję. Przebiegi poniżej dotyczą poprzedniej kompilacji.', 'You are editing a new version. The traces show the previous build.'));
+  else if (compiled) state(t('Kod jest zgodny z ostatnią kompilacją.', 'Code matches the last build.'), 'done');
   transport();
 }
 
 function fail(error) {
-  if (/sterownik\.c:\d+:\d+:/.test(error.message)) {
-    state('Kompilacja zatrzymana. Sprawdź oznaczoną linię w edytorze.', 'error');
+  if (/(?:sterownik|controller)\.c:\d+:\d+:/.test(error.message)) {
+    state(t('Kompilacja zatrzymana. Sprawdź oznaczoną linię w edytorze.', 'Compilation stopped. Check the highlighted line.'), 'error');
   } else {
-    state('Operacja nie powiodła się. Szczegóły są poniżej.', 'error');
+    state(t('Operacja nie powiodła się. Szczegóły są poniżej.', 'Operation failed. See details below.'), 'error');
   }
   diagnostics(error.message);
 }
@@ -168,7 +172,7 @@ async function compileAndTest() {
   const version = ++generation;
   const text = source.value;
   if (!text.trim() || new TextEncoder().encode(text).length > 32768) {
-    fail(new Error('Wpisz kod o długości od 1 bajtu do 32 KB.'));
+    fail(new Error(t('Wpisz kod o długości od 1 bajtu do 32 KB.', 'Enter between 1 byte and 32 KB of code.')));
     return;
   }
   trials = undefined;
@@ -176,11 +180,11 @@ async function compileAndTest() {
   renderTrial();
   setBusy(true);
   diagnostics();
-  state('Kompilowanie sterownika C…');
+  state(t('Kompilowanie sterownika C…', 'Compiling C controller…'));
   try {
     const built = await compiler.call({ source: translationUnit(text) });
     if (version !== generation) return;
-    state('Uruchamianie powtarzalnych prób…');
+    state(t('Uruchamianie powtarzalnych prób…', 'Running repeatable tests…'));
     diagnostics(built.diagnostics);
     await runner.call({ op: 'load', bytes: built.bytes });
     if (version !== generation) return;
@@ -191,7 +195,7 @@ async function compileAndTest() {
     compiledText = text;
     const checks = Object.values(trials).flatMap(trial => trial.checks);
     const passed = checks.filter(check => check.passed).length;
-    state('Skompilowano. Testy: ' + passed + ' / ' + checks.length + ' zaliczonych.',
+    state(t('Skompilowano. Testy: ', 'Compiled. Tests: ') + passed + ' / ' + checks.length + t(' zaliczonych.', ' passed.'),
       passed === checks.length ? 'done' : 'partial');
     if (!activeTrial()?.trace.length) cursor = 0;
     renderTrial();
@@ -206,13 +210,13 @@ function transport() {
   const trace = activeTrial()?.trace;
   const available = !!trace?.length && !busy;
   byId('play-trace').disabled = !available;
-  byId('play-trace').textContent = session?.kind === 'replay' && session.running ? 'Wstrzymaj odtwarzanie' : 'Odtwórz na modelu';
+  byId('play-trace').textContent = session?.kind === 'replay' && session.running ? t('Wstrzymaj odtwarzanie', 'Pause replay') : t('Odtwórz na modelu', 'Replay on engine');
   byId('step-trace').disabled = !available || cursor >= trace.length - 1;
   byId('cursor-trace').disabled = !available;
   const manual = byId('manual-c');
   manual.disabled = busy || !compiled || source.value !== compiledText;
-  manual.title = manual.disabled ? 'Najpierw skompiluj bieżący kod.' : '';
-  manual.textContent = session?.kind === 'manual' ? 'Wróć do sterowania silnikiem' : 'Podłącz kod do silnika';
+  manual.title = manual.disabled ? t('Najpierw skompiluj bieżący kod.', 'Compile the current code first.') : '';
+  manual.textContent = session?.kind === 'manual' ? t('Wróć do sterowania silnikiem', 'Return to engine controls') : t('Podłącz kod do silnika', 'Connect to engine');
   byId('view-model').hidden = !session;
   byId('exit-trace').hidden = !session;
 }
@@ -229,7 +233,7 @@ function renderTrial() {
   list.replaceChildren();
   if (!trial) {
     const li = document.createElement('li');
-    li.textContent = 'Wyniki pojawią się po uruchomieniu testów.';
+    li.textContent = t('Wyniki pojawią się po uruchomieniu testów.', 'Run tests to see results.');
     list.append(li);
   }
   for (const check of trial?.checks ?? []) {
@@ -246,7 +250,7 @@ function renderTrial() {
     mark.textContent = check.passed ? '✓' : '×';
     const detail = document.createElement('small');
     detail.textContent = (Number.isFinite(check.time) && !check.passed ? number(check.time) + ' s · ' : '') + check.detail;
-    mark.setAttribute('aria-label', check.passed ? 'Zaliczono' : 'Nie zaliczono');
+    mark.setAttribute('aria-label', check.passed ? t('Zaliczono', 'Passed') : t('Nie zaliczono', 'Failed'));
     entry.append(mark, check.name, detail);
     li.append(entry);
     list.append(li);
@@ -259,15 +263,15 @@ function showValues(sample) {
   list.replaceChildren();
   if (!sample) return;
   const { input, command } = sample;
-  const valid = (value, flag) => flag ? number(value) + '%' : 'nieważny';
+  const valid = (value, flag) => flag ? number(value) + '%' : t('nieważny', 'invalid');
   const values = [
-    ['Cykl / tryb wejściowy', number(input.time) + ' s / ' + modes[input.mode]],
-    ['Manetka / dawka zadana', number(100 * input.throttle, 0) + '% / ' + number(input.demand, 3) + ' kg/s'],
-    ['N1 / EGT przed cyklem', number(input.n1) + '% / ' + number(input.egt, 0) + ' °C'],
+    [t('Cykl / tryb wejściowy', 'Cycle / input mode'), number(input.time) + ' s / ' + modes[input.mode]],
+    [t('Manetka / dawka zadana', 'Throttle / demand'), number(100 * input.throttle, 0) + '% / ' + number(input.demand, 3) + ' kg/s'],
+    [t('N1 / EGT przed cyklem', 'N1 / EGT before cycle'), number(input.n1) + '% / ' + number(input.egt, 0) + ' °C'],
     ['N2 A / N2 B', valid(input.n2a, input.n2aValid) + ' / ' + valid(input.n2b, input.n2bValid)],
-    ['Paliwo poprzednie / polecenie', number(input.previous, 3) + ' / ' + number(command.fuel, 3) + ' kg/s'],
-    ['Dawka po ograniczeniu', number(sample.fuel, 3) + ' kg/s'],
-    ['Rozrusznik / zapłon zastosowane', sample.starter + ' / ' + sample.ignition],
+    [t('Paliwo poprzednie / polecenie', 'Previous flow / command'), number(input.previous, 3) + ' / ' + number(command.fuel, 3) + ' kg/s'],
+    [t('Dawka po ograniczeniu', 'Applied fuel flow'), number(sample.fuel, 3) + ' kg/s'],
+    [t('Rozrusznik / zapłon zastosowane', 'Starter / ignition applied'), sample.starter + ' / ' + sample.ignition],
   ];
   for (const [label, value] of values) {
     const dt = document.createElement('dt'), dd = document.createElement('dd');
@@ -365,7 +369,7 @@ function seek(index, attach) {
     clearSession();
     const sample = trace[Math.max(0, Math.min(trace.length - 1, index))];
     session = { kind: 'replay', running: false, carry: 0 };
-    connectTraining({ sample, running: false, label: 'Sterownik C', toggle: togglePlayback, exit: clearSession, faults: [] });
+    connectTraining({ sample, running: false, label: t('Sterownik C', 'C controller'), toggle: togglePlayback, exit: clearSession, faults: [] });
   }
   cursor = Math.max(0, Math.min(trace.length - 1, index));
   if (session?.kind === 'replay') {
@@ -398,7 +402,7 @@ async function enterManual() {
   clearSession();
   const version = ++generation;
   setBusy(true);
-  state('Podłączanie skompilowanego kodu do silnika…');
+  state(t('Podłączanie skompilowanego kodu do silnika…', 'Connecting the controller to the engine…'));
   try {
     await runner.call({ op: 'load', bytes: compiled });
     if (version !== generation) return;
@@ -430,12 +434,12 @@ async function enterManual() {
       },
       fault(value) { selected.situation.fault = value; },
     };
-    const faults = lesson.key === 'start' ? [['hot', 'Gorący rozruch'], ['hung', 'Zatrzymany wzrost N2']]
-      : lesson.key === 'sensors' ? [['loss', 'Nieważny N2 A'], ['freeze', 'Zamrożony N2 A']] : [];
-    connectTraining({ sample, running: true, label: 'Sterownik C', toggle: togglePlayback,
+    const faults = lesson.key === 'start' ? [['hot', t('Gorący rozruch', 'Hot start')], ['hung', t('Zatrzymany wzrost N2', 'Hung start')]]
+      : lesson.key === 'sensors' ? [['loss', t('Nieważny N2 A', 'Invalid N2 A')], ['freeze', t('Zamrożony N2 A', 'Frozen N2 A')]] : [];
+    connectTraining({ sample, running: true, label: t('Sterownik C', 'C controller'), toggle: togglePlayback,
       exit: clearSession, throttle: 0, actions, faults });
     showValues(sample);
-    state('Sterownik C podłączony. Użyj manetki w panelu silnika.', 'done');
+    state(t('Sterownik C podłączony. Użyj manetki w panelu silnika.', 'C controller connected. Use the throttle in the engine panel.'), 'done');
     location.hash = 'model';
   } catch (error) {
     if (version === generation) fail(error);
@@ -530,7 +534,7 @@ byId('cancel-c').onclick = () => {
   compiler.stop();
   runner.stop();
   setBusy(false);
-  state('Operacja przerwana.');
+  state(t('Operacja przerwana.', 'Operation canceled.'));
 };
 byId('solution-c').onclick = () => edit(lesson.solution);
 byId('reset-c').onclick = () => edit(lesson.scaffold);
@@ -543,17 +547,18 @@ byId('source-file').onchange = async event => {
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;
-  if (!/\.c$/i.test(file.name) || file.size > 32768 + new TextEncoder().encode(exportedHeader).length) {
-    fail(new Error('Wybierz plik .c. Kod sterownika może mieć do 32 KB bez kontraktu FADEC Lab.'));
+  if (!/\.c$/i.test(file.name) || file.size > 32768 + Math.max(...[polishHeader, englishHeader].map(header => new TextEncoder().encode(header).length))) {
+    fail(new Error(t('Wybierz plik .c. Kod sterownika może mieć do 32 KB bez kontraktu FADEC Lab.', 'Select a .c file. The controller can be up to 32 KB excluding the FADEC Lab header.')));
     return;
   }
   const item = lesson;
   try {
     const content = (await file.text()).replace(/\r\n/g, '\n');
-    const editable = content.startsWith(exportedHeader) ? content.slice(exportedHeader.length) : content;
+    const prefix = [polishHeader, englishHeader].find(header => content.startsWith(header));
+    const editable = prefix ? content.slice(prefix.length) : content;
     if (lesson === item && !busy) {
       if (new TextEncoder().encode(editable).length > 32768) {
-        fail(new Error('Kod sterownika przekracza 32 KB.'));
+        fail(new Error(t('Kod sterownika przekracza 32 KB.', 'Controller exceeds 32 KB.')));
       } else {
         edit(editable);
       }
@@ -590,7 +595,16 @@ new ResizeObserver(graph).observe(chart);
 const narrowLayout = matchMedia('(max-width: 760px)');
 byId('lesson-guide').open = !narrowLayout.matches;
 narrowLayout.addEventListener('change', event => { byId('lesson-guide').open = !event.matches; });
-choose(lessons[0]);
+const requested = new URLSearchParams(location.search).get('lesson');
+choose(lessons.find(item => item.key === requested) ?? lessons[0]);
+
+function updateLanguageLink() {
+  const target = new URL(english ? './' : 'en.html', location.href);
+  if (lesson !== lessons[0]) target.searchParams.set('lesson', lesson.key);
+  target.hash = location.hash;
+  byId('language').href = target;
+}
+window.addEventListener('hashchange', updateLanguageLink);
 import('./code-editor.js').then(({ codeEditor }) => {
   editor = codeEditor(editorMount, {
     text: source.value, readOnly: busy,
@@ -600,5 +614,5 @@ import('./code-editor.js').then(({ codeEditor }) => {
   source.hidden = true;
   editorMount.hidden = false;
   diagnostics(lastDiagnostics);
-}).catch(error => console.warn('Użyto podstawowego edytora tekstu:', error));
+}).catch(error => console.warn(t('Użyto podstawowego edytora tekstu:', 'Using basic text editor'), error));
 requestAnimationFrame(animate);

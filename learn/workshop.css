@@ -107,3 +107,13 @@ a:hover { text-decoration: underline; }
   .editor-header .file-ext { display: none; }
   .editor-header, .editor-footer { padding-inline: 10px; }
 }
+.lab-nav a[hreflang] { font-family: var(--mono); letter-spacing: .06em; padding-inline: 8px; }
+@media (max-width: 470px) {
+  .bar { gap: 5px; }
+  .bar .brand { font-size: 12px; letter-spacing: .06em; gap: 6px; }
+  .lab-nav { gap: 5px; }
+  .lab-nav a[hreflang] { padding-inline: 4px; }
+}
+@media (max-width: 365px) {
+  .bar .brand .mark { display: none; }
+}

@@ -1,5 +1,7 @@
 # FADEC Lab
 
+[Open the English simulator](https://pawelmical.github.io/FADEC_LAB/en.html) · [C workshop](https://pawelmical.github.io/FADEC_LAB/en.html#programuj) · [Engineering notes](https://pawelmical.github.io/FADEC_LAB/learn/engineering.html)
+
 Interaktywny symulator dwuwirnikowego silnika turbowentylatorowego. Uruchom silnik w przekroju 3D, zmień położenie manetki i obserwuj N1, N2, temperaturę spalin (EGT) oraz przepływ paliwa. W warsztacie możesz też napisać własny sterownik i sprawdzić, jak zmienia się reakcja silnika.
 
 [Otwórz symulator](https://pawelmical.github.io/FADEC_LAB/) · [Programuj FADEC](https://pawelmical.github.io/FADEC_LAB/#programuj) · [Przeczytaj analizę techniczną](https://pawelmical.github.io/FADEC_LAB/learn/analiza.html)

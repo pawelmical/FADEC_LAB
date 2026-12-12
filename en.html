@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d131b">
+  <title>FADEC Lab — interactive engine simulator</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="learn/workshop.css">
+</head>
+<body>
+  <header class="top">
+    <div class="frame bar">
+      <div class="brand"><div class="mark" aria-hidden="true"></div><div>FADEC <strong>LAB</strong></div></div>
+      <nav class="lab-nav" aria-label="Lab navigation"><a href="#model">3D engine</a><a href="#programuj" class="nav-workshop">Program FADEC</a><a id="language" lang="pl" hreflang="pl" href="./" aria-label="Polski">PL</a></nav>
+    </div>
+  </header>
+  <main class="frame" id="model">
+    <div class="intro">
+      <div><h1>Engine cutaway</h1>
+      <p>Start the engine and watch FADEC control fuel flow.</p></div>
+      <span class="engine-type">TURBOFAN <b> / </b> TWIN SPOOL</span>
+    </div>
+    <div class="layout">
+      <section class="panel visual" aria-label="3D engine model">
+        <div class="viewer">
+          <div id="scene"></div>
+          <div class="viewer-top">
+            <span class="visual-title"><i></i> <span id="view-label">3D VIEW</span></span>
+            <div class="view-actions">
+              <button id="cut" type="button" aria-pressed="true">Cutaway</button>
+              <button id="flow" type="button" aria-pressed="true">Airflow</button>
+              <button id="zoom-out" class="icon" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+              <button id="zoom-in" class="icon" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+              <button id="camera" class="camera-reset" type="button" aria-label="Reset camera" title="Reset camera">↺</button>
+            </div>
+          </div>
+          <div id="annotations" aria-hidden="true"></div>
+          <figure id="fallback" hidden>
+            <img src="assets/engine-preview.webp" loading="lazy" decoding="async" width="701" height="352" alt="Engine cutaway showing the fan, compressor, combustor and turbines">
+            <figcaption>WebGL is unavailable. Controls and telemetry still work.</figcaption>
+          </figure>
+          <div id="view-hints" class="viewer-foot">
+            <span>Drag to rotate <b>·</b> Use + or − to zoom</span>
+            <span class="flow-key"><i></i> Air <i></i> Exhaust</span>
+          </div>
+        </div>
+        <div id="parts" class="parts" aria-label="Components"></div>
+        <div class="part-detail"><b id="part-title"></b><span id="part-text"></span></div>
+      </section>
+      <section class="panel control" aria-labelledby="control-title">
+        <div class="panel-head"><h2 id="control-title">Controls</h2><span id="state" class="state">OFF</span></div>
+        <div id="training-source" class="training-source" hidden><span id="training-label"></span><a href="#programuj">Back to code</a></div>
+        <label id="training-fault-label" class="training-fault" hidden>Inject a fault
+          <select id="training-fault"><option value="">None</option></select>
+        </label>
+        <div class="run-actions">
+          <button type="button" id="start" class="start"><span class="control-icon play-icon" aria-hidden="true"></span> Start</button>
+          <button type="button" id="stop" class="stop" disabled><span class="control-icon stop-icon" aria-hidden="true"></span> Shut down</button>
+        </div>
+        <div class="throttle">
+          <label for="throttle">Throttle <output id="throttle-value" for="throttle">0%</output></label>
+          <input id="throttle" type="range" min="0" max="100" value="0">
+          <div class="range-scale"><span>IDLE</span><span>50%</span><span>MAX</span></div>
+        </div>
+        <div class="fadec">
+          <div class="fadec-head"><span class="chip" aria-hidden="true">⌁</span> FADEC decision</div>
+          <div aria-live="polite">
+            <b id="decision-title">Ready to start</b>
+            <p id="decision">Watch N2 during startup. The controller adds fuel once the high-pressure compressor is spinning fast enough.</p>
+          </div>
+        </div>
+        <div class="playback">
+          <button id="pause" type="button" aria-pressed="false"><span class="control-icon pause-icon" aria-hidden="true"></span> <span>Pause</span></button>
+          <button id="reset" type="button">↺ <span>Reset</span></button>
+        </div>
+      </section>
+    </div>
+    <section class="telemetry" aria-label="Engine telemetry">
+      <div class="section-title"><h2>Telemetry</h2><span><i></i> <span id="live-text">LIVE</span></span></div>
+      <div id="gauges" class="gauges"></div>
+    </section>
+    <section id="programuj" class="workshop" aria-labelledby="workshop-title">
+      <div class="workshop-intro">
+        <div><h2 id="workshop-title">Program FADEC</h2>
+          <p>Edit the C controller, run tests and compare its response with the reference.</p></div>
+        <a class="notes-link" href="learn/engineering.html">Engineering notes</a>
+      </div>
+      <nav id="lesson-nav" class="lesson-nav" aria-label="Control lessons"></nav>
+      <div class="workshop-grid">
+        <section class="panel lesson-panel" aria-label="Lesson guide">
+          <div class="workshop-kicker" id="lesson-difficulty"></div>
+          <h3 id="lesson-name"></h3>
+          <p id="lesson-summary"></p>
+          <details id="lesson-guide" open><summary>Step by step</summary>
+            <ol id="lesson-steps"></ol>
+            <details class="lesson-hint"><summary>Hint</summary><p id="lesson-hint"></p></details>
+          </details>
+        </section>
+        <section class="panel editor-panel" aria-labelledby="editor-heading">
+          <div class="editor-header">
+            <div><h3 id="editor-heading">C controller</h3><span>C17 → WebAssembly</span></div>
+            <div class="editor-files">
+              <button type="button" class="learn-button" id="import-c" aria-label="Import C file">Import<span aria-hidden="true" class="file-ext"> .c</span></button>
+              <input type="file" id="source-file" accept=".c,text/plain" hidden>
+              <button type="button" class="learn-button" id="download-c" aria-label="Download C file">Download<span aria-hidden="true" class="file-ext"> .c</span></button>
+            </div>
+          </div>
+          <div id="code-editor" hidden></div>
+          <textarea id="source" aria-label="C controller code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="editor-footer">
+            <div class="editor-files">
+              <button type="button" id="compile-c" class="learn-button primary">Compile and run tests</button>
+              <button type="button" id="cancel-c" class="learn-button" hidden>Cancel</button>
+              <button type="button" id="manual-c" class="learn-button secondary" disabled>Connect to engine</button>
+            </div>
+            <div class="editor-files">
+              <button type="button" id="solution-c" class="learn-button">Insert solution</button>
+              <button type="button" id="reset-c" class="learn-button">Restore starter code</button>
+            </div>
+          </div>
+          <div class="compiler-console">
+            <div id="compiler-state" class="compiler-state" role="status">The compiler runs in your browser. The first build downloads about 29 MB from this site.</div>
+            <span id="editor-shortcut"><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd></span>
+            <button type="button" id="go-to-error" class="learn-button" hidden></button>
+            <pre id="compiler-diagnostics" hidden></pre>
+          </div>
+          <details class="contract"><summary>C interface · inputs, outputs and units</summary><pre id="c-contract"></pre></details>
+        </section>
+      </div>
+      <section id="trial" class="panel trial-panel" aria-labelledby="trial-heading">
+        <div class="trial-header">
+          <div><h3 id="trial-heading">Controller tests</h3><p id="trial-description">Compile your code to compare traces and find the cycle where a test first failed.</p></div>
+          <div class="replay-controls">
+            <label>Scenario <select id="scenario-choice"></select></label>
+            <label>Signal <select id="trace-signal">
+              <option value="fuel">Fuel</option><option value="n1">N1</option><option value="n2">N2</option><option value="egt">EGT</option>
+            </select></label>
+          </div>
+        </div>
+        <div class="chart-shell"><canvas id="trial-chart" aria-hidden="true"></canvas><p id="empty-chart">Run a test to see the traces.</p></div>
+        <div id="trace-legend" class="trace-key" hidden><span>Your controller</span><span>Reference</span><span id="trace-demand">Throttle / fuel demand</span></div>
+        <div class="replay-controls transport">
+          <button type="button" id="play-trace" class="learn-button" disabled>Replay on engine</button>
+          <button type="button" id="step-trace" class="learn-button" disabled>Step one cycle</button>
+          <label for="cursor-trace">Test time</label>
+          <input type="range" id="cursor-trace" min="0" max="0" value="0" disabled>
+          <output id="trace-time" for="cursor-trace">—</output>
+          <a class="model-link" href="#model" id="view-model" hidden>View engine</a>
+          <button type="button" id="exit-trace" class="learn-button" hidden>Disconnect controller</button>
+        </div>
+        <div class="trial-grid">
+          <div><h4>Test results</h4><ul id="test-results"></ul></div>
+          <div><h4>Cycle inputs and outputs</h4><dl id="sample-values"></dl></div>
+        </div>
+      </section>
+      <p class="ada-download">Run locally with GNAT <a href="learn/ada/FADEC_Ada.zip" download>Download Ada exercises (Polish)</a></p>
+    </section>
+  </main>
+  <script type="module" src="learn/workshop.js"></script>
+</body>
+</html>

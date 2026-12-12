@@ -1,3 +1,4 @@
+import { t } from './locale.js';
 export const DT = .02;
 export const MAX_FUEL = 1.22;
 export const IDLE_FUEL = .22;
@@ -35,9 +36,9 @@ export function readFrame(plant, situation = {}) {
 }
 
 export function advancePlant(plant, command, situation = {}) {
-  if (!Number.isFinite(command.fuel)) throw new Error('Dawka paliwa nie jest liczbą skończoną (NaN lub ±Inf).');
+  if (!Number.isFinite(command.fuel)) throw new Error(t('Dawka paliwa nie jest liczbą skończoną (NaN lub ±Inf).', 'Fuel flow must be finite (no NaN or ±Inf).'));
   if (![0, 1].includes(command.starter) || ![0, 1].includes(command.ignition)) {
-    throw new Error('Wyjścia starter i ignition przyjmują tylko 0 lub 1.');
+    throw new Error(t('Wyjścia starter i ignition przyjmują tylko 0 lub 1.', 'The starter and ignition outputs must be 0 or 1.'));
   }
 
   const enabled = plant.mode === START || plant.mode === RUN;
@@ -88,19 +89,19 @@ export function samplePlant(plant, input, command) {
 }
 
 export const scenario = {
-  step: { name: 'Manetka 0 → 100% → 15%', duration: 13, idle: true,
+  step: { name: t('Manetka 0 → 100% → 15%', 'Throttle 0 → 100% → 15%'), duration: 13, idle: true,
     at: t => ({ throttle: t < 1 ? 0 : t < 8 ? 1 : .15 }) },
-  load: { name: 'Skok obciążenia przy stałej manetce', duration: 15, idle: true,
+  load: { name: t('Skok obciążenia przy stałej manetce', 'Load step at fixed throttle'), duration: 15, idle: true,
     at: t => ({ throttle: .52, load: t >= 6 ? 8 : 0 }) },
-  normal: { name: 'Rozruch nominalny', duration: 14, idle: false,
+  normal: { name: t('Rozruch nominalny', 'Normal start'), duration: 14, idle: false,
     at: t => ({ start: t === 0 }) },
-  hot: { name: 'Gorący rozruch', duration: 14, idle: false,
+  hot: { name: t('Gorący rozruch', 'Hot start'), duration: 14, idle: false,
     at: t => ({ start: t === 0, fault: 'hot' }) },
-  hung: { name: 'Brak rozpędzania rdzenia', duration: 14, idle: false,
+  hung: { name: t('Brak rozpędzania rdzenia', 'Hung start'), duration: 14, idle: false,
     at: t => ({ start: t === 0, fault: 'hung' }) },
-  loss: { name: 'Utrata kanału N2 A', duration: 12, idle: true,
+  loss: { name: t('Utrata kanału N2 A', 'N2 channel A loss'), duration: 12, idle: true,
     at: t => ({ throttle: t < 3 ? 0 : 1, fault: t >= 2 ? 'loss' : '' }) },
-  freeze: { name: 'Zamrożony N2 A bez flagi błędu', duration: 13, idle: true,
+  freeze: { name: t('Zamrożony N2 A bez flagi błędu', 'Frozen N2 A with no fault flag'), duration: 13, idle: true,
     at: t => ({ throttle: t < 3 ? 0 : 1, fault: t >= 2 ? 'freeze' : '' }) },
 };
 
